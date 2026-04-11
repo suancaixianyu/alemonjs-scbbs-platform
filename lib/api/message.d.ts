@@ -1,0 +1,14 @@
+import { Content } from "../types";
+export declare const getOnlineStatus: (uid: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export declare const sendMessage: (data: {
+    toUserId: number;
+    data: Content[];
+}) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export declare const getChatMessages: (query: {
+    withUserId: number;
+    page: number;
+    limit: number;
+}) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export declare const getMessage: (messageId: string) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export declare const recallMessage: (messageId: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export declare const uploadImageToR2: (source: string, key?: string) => Promise<string>;
