@@ -95,14 +95,16 @@ export const uploadImageToR2 = async (
       "image/jpeg";
 
   } else if (source.startsWith("data:")) {
-    console.log('开始处理 base64 数据');
+    console.log("开始处理 data URI base64");
     // data URI base64
     const matches = source.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
     if (!matches) throw new Error("无效的 data URI 格式");
 
     contentType = matches[1];
     buffer = Buffer.from(matches[2], "base64");
-
+  } else if (source.startsWith("base64://")) {
+    // alemonjs addImage(Buffer) 格式
+    buffer = Buffer.from(source.slice("base64://".length), "base64");
   } else if (source.includes("./") || source.includes(".\\")) {
     console.log('开始处理本地路径');
     // 本地路径
@@ -131,10 +133,23 @@ export const uploadImageToR2 = async (
   await s3Client.send(command);
 
   // 4. 返回公共 URL
-  // 推荐方式：用自定义域名或 r2.dev 公共域名（需在 R2 设置允许 public access）
   const publicUrl = `${R2_CONFIG.publicDomain}/${objectKey}`;
+
+  // 5. 等待 CDN 可访问（R2 边缘节点同步可能有延迟）
+  await waitForUrl(publicUrl);
 
   console.log(`上传成功: ${publicUrl}`);
   return publicUrl;
+};
+
+/** 轮询确认公共 URL 可访问，避免接收方加载时 CDN 还没同步 */
+const waitForUrl = async (url: string, maxRetries = 10, delay = 500): Promise<void> => {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const res = await fetch(url, { method: "HEAD" });
+      if (res.ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, delay));
+  }
 };
 
