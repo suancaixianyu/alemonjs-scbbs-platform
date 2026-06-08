@@ -2,22 +2,29 @@ import axios, { AxiosError, type AxiosResponse } from "axios";
 import { Api, ErrorResponse } from "../types";
 
 function getBotConfig() {
-  let token = "";
-  let baseURL = "";
+  let token = ''
+  let baseURL = ''
+  let uploadUrl = ''
   return {
     get token() {
-      return token;
+      return token
     },
     set token(value: string) {
-      token = value;
+      token = value
     },
     get serverUrl() {
-      return baseURL;
+      return baseURL
     },
     set serverUrl(value: string) {
-      baseURL = value;
+      baseURL = value
     },
-  };
+    get uploadUrl() {
+      return uploadUrl
+    },
+    set uploadUrl(value: string) {
+      uploadUrl = value
+    }
+  }
 }
 const botConfig = getBotConfig();
 
@@ -28,13 +35,15 @@ const apiClient = axios.create({
   },
 });
 
+
 // 请求拦截器
 apiClient.interceptors.request.use(
   async (config) => {
+
     // console.log('botConfig.token', botConfig.token, 'url', botConfig.serverUrl);
     // 设置目标服务器地址
     config.baseURL = botConfig.serverUrl;
-    config.headers.Authorization = `Bearer ${botConfig.token}`;
+    config.headers.Authorization = `Bearer ${botConfig.token}`
     return config;
   },
   (error) => {
@@ -70,4 +79,6 @@ apiClient.interceptors.response.use(
   },
 );
 
+
 export { apiClient, botConfig };
+

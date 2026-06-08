@@ -9,6 +9,7 @@ export type Options = {
     serverUrl: string;
     uploadUrl: string;
     uid: number;
+    master_id?: string[];
 };
 declare const _default: () => any;
 export default _default;

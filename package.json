@@ -21,53 +21,20 @@
     "alemonjs"
   ],
   "dependencies": {
-    "dayjs": "^1.11.13",
-    "ws": "^8.18.1",
-    "socket.io-client": "^4.8.3",
     "@aws-sdk/client-s3": "^3.975.0",
-    "@aws-sdk/s3-request-presigner": "^3.975.0"
+    "@aws-sdk/s3-request-presigner": "^3.975.0",
+    "axios": "^1.13.2",
+    "dayjs": "^1.11.13",
+    "lvyjs": "^0.3.0-alpha.2",
+    "mime-types": "^3.0.2",
+    "node-fetch": "^3.3.2",
+    "socket.io-client": "^4.8.3",
+    "ws": "^8.18.1"
+  },
+  "peerDependencies": {
+    "alemonjs": "^2.1.65"
   },
   "devDependencies": {
-    "@babel/preset-env": "^7.25.7",
-    "@babel/preset-typescript": "^7.25.7",
-    "@eslint/js": "^9.18.0",
-    "@types/jest": "^29.5.13",
-    "@types/lodash-es": "^4.17.12",
-    "@types/node": "^18",
-    "@types/ws": "^8.18.1",
-    "eslint": "^9.18.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-react": "^7.37.3",
-    "globals": "^16",
-    "husky": "^9.0.11",
-    "jest": "^29.7.0",
-    "lerna": "^8.1.9",
-    "lint-staged": "^16.1.5",
-    "lvyjs": "0.2.25",
-    "prettier": "^2.8.8",
-    "ts-jest": "^29.2.5",
-    "tsx": "^4.19.1",
-    "typescript-eslint": "^8.19.1",
-    "ws": "^8.18.1",
-    "alemonjs": "2.1.57"
-  },
-  "alemonjs": {
-    "desktop": {
-      "platform": [
-        {
-          "name": "scbbs"
-        }
-      ],
-      "logo": "antd.RobotOutlined"
-    }
-  },
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org",
-    "access": "public"
-  },
-  "bugs": "https://github.com/lemonade-lab/alemonjs/issues",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lemonade-lab/alemonjs.git"
+    "alemonjs": "^2.1.65"
   }
 }

@@ -1,14 +1,18 @@
+# [https://alemonjs.com/](https://alemonjs.com/)
 
 - alemomn.config.yaml
 
-# scbbs插件配置示例
-[scbbs.top](https://www.scbbs.top/)
 ```yaml
-scbbs:
-   account: '' # 登录账号
-   password: '' # 登录密码
-   uid: 0 # 账号uid，在网页端登录后, 在个人主页可以看到
-   master_id: [] # 主人id列表，只有主人id才能使用管理员命令
-   host: 'https://m.suancaixianyu.cn' # 服务器地址
-   serverUrl: 'https://m.suancaixianyu.cn/api' # 服务器API地址
+onebot:
+  url: '' # 正向url
+  token: '' # access_token
+  reverse_enable: false # 启用后正向连接配置失效，地址：ws://127.0.0.1:17158
+  reverse_port: 17158 # 返向连接服务端口，启用反向连接后生效
+  master_key: null
+  # 使用 user_key
+  master_key:
+     - 'xxx'
+  # 使用 user_id
+  master_id:
+     - 'yyy'
 ```

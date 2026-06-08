@@ -1,8 +1,6 @@
-import { DataEnums, DataText } from "alemonjs";
+import { DataEnums } from "alemonjs";
 import { Content } from "../types";
-import fs from 'fs';
 import { uploadImageToR2 } from "./message";
-import { join } from "path";
 
 export const formatMessageContent = async (content: DataEnums[]): Promise<Content[]> => {
   const formattedContent: Content[] = await Promise.all(content.map(async (item) => {
