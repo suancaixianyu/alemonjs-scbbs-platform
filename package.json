@@ -9,32 +9,22 @@
   "scripts": {
     "build": "lvy build"
   },
-  "exports": {
-    ".": {
-      "import": "./lib/index.js",
-      "types": "./lib/index.d.ts",
-      "require": "./lib/index.js"
-    },
-    "./package": "./package.json"
-  },
-  "keywords": [
-    "alemonjs"
-  ],
   "dependencies": {
     "@aws-sdk/client-s3": "^3.975.0",
     "@aws-sdk/s3-request-presigner": "^3.975.0",
     "axios": "^1.13.2",
     "dayjs": "^1.11.13",
     "lvyjs": "^0.3.0-alpha.2",
+    "lodash": "^4.17.21",
     "mime-types": "^3.0.2",
     "node-fetch": "^3.3.2",
     "socket.io-client": "^4.8.3",
     "ws": "^8.18.1"
   },
   "peerDependencies": {
-    "alemonjs": "^2.1.65"
+    "alemonjs": "^2.1.92"
   },
   "devDependencies": {
-    "alemonjs": "^2.1.65"
+    "alemonjs": "2.1.92"
   }
 }

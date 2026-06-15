@@ -63,7 +63,15 @@ const main = () => {
   });
 
   // const url = `ws://127.0.0.1:${process.env?.port || 17117}`;
-  const cbp = cbpPlatform();
+  console.log("[SCBBS cbp env]", {
+    ALEMON_DIRECT_SOCK: process.env.__ALEMON_DIRECT_SOCK || "",
+    ALEMON_IPC: process.env.__ALEMON_IPC || "",
+    hasProcessSend: typeof process.send === "function",
+    port: process.env.port || "",
+    cwd: process.cwd(),
+  });
+  const url = `ws://127.0.0.1:${process.env?.port || 17117}`;
+  const cbp = cbpPlatform(url);
 
   console.log(client.isConnected());
 
@@ -106,6 +114,9 @@ const main = () => {
       .addText({
         MessageText: messageText,
       })
+      .addMedia({
+        MessageMedia: [],
+      })
       .addOpen({
         OpenId: userId,
       })
@@ -113,6 +124,12 @@ const main = () => {
         tag: "private.message.create",
         replyId,
       }).value as PrivateEventMessageCreate;
+
+    Object.assign(e, {
+      IsPrivate: true,
+      IsAtMe: false,
+      SpaceId: userId,
+    });
 
     console.log("[SCBBS formatted event]", {
       name: e.name,
@@ -139,7 +156,18 @@ const main = () => {
         const toUserId = data.payload.event.UserId; // 接收用户ID
         const message = data.payload.params.format as DataEnums[]; // 消息内容
         const msg = await formatMessageContent(message)
-        const res = await sendMessage({ toUserId: Number(toUserId), data: msg.filter((item): item is Exclude<typeof item, null> => item !== null) })
+        const sendPayload = {
+          toUserId: Number(toUserId),
+          data: msg.filter((item): item is Exclude<typeof item, null> => item !== null),
+        };
+
+        console.log("[SCBBS message.send] about to send", {
+          toUserId,
+          rawFormat: message,
+          payload: sendPayload,
+        });
+
+        const res = await sendMessage(sendPayload)
           .then((res) => {
             return createResult(ResultCode.Ok, data.action, res)
           }).catch((err) => {

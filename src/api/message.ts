@@ -62,6 +62,7 @@ export const getOnlineStatus = (uid: number) => {
 
 /** 发送消息 */
 export const sendMessage = (data: { toUserId: number; data: Content[] }) => {
+  console.log("[SCBBS sendMessage API] request", data);
   return request.post("/chat/message/send", data);
 };
 
