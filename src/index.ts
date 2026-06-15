@@ -3,6 +3,7 @@ import {
   createResult,
   DataEnums,
   definePlatform,
+  FormatEvent,
   getConfigValue,
   PrivateEventMessageCreate,
   ResultCode,
@@ -71,28 +72,64 @@ const main = () => {
     console.log('master_id.includes(payload.author.id)', master_id.includes(String(payload.author.id)));
 
     console.log("[WS chatMessage]", payload);
-    const e: PrivateEventMessageCreate = {
-      name: "private.message.create",
-      Name: "private.message.create",
-      Platform: platform,
-      IsMaster: master_id.includes(String(payload.author.id)),
-      IsBot: false,
-      UserId: String(payload.author.id),
-      UserName: payload.author.nickname,
-      UserKey: String(payload.author.id),
-      UserAvatar: payload.author.headImg,
-      MessageId: String(payload.id),
-      MessageText: payload.content
-        .filter((content) => content.type === "text")
-        .map((content) => content.data.text)
-        .join(""),
-      CreateAt: new Date(payload.createdAt).getTime(),
-      replyId: String(payload.content.find((content) => content.type === "reply")?.data?.replyId || ""),
-      tag: "private.message.create",
-      OpenId: "",
-      value: payload,
-    };
+    const userId = String(payload.author.id);
+    const botId = String(payload.toUser?.id || config.uid || "");
+    const replyId =
+      payload.content.find((content) => content.type === "reply")?.data
+        ?.replyId;
+    const messageText = payload.content
+      .filter((content) => content.type === "text")
+      .map((content) => content.data.text || "")
+      .join("")
+      .trim();
+
+    const e: PrivateEventMessageCreate = FormatEvent.create(
+      "private.message.create",
+    )
+      .addPlatform({
+        Platform: platform,
+        value: payload,
+        BotId: botId,
+      })
+      .addUser({
+        UserId: userId,
+        UserName: payload.author.nickname,
+        UserKey: userId,
+        UserAvatar: payload.author.headImg,
+        IsMaster: master_id.includes(userId),
+        IsBot: false,
+      })
+      .addMessage({
+        MessageId: String(payload.id),
+        ReplyId: replyId,
+      })
+      .addText({
+        MessageText: messageText,
+      })
+      .addOpen({
+        OpenId: userId,
+      })
+      .add({
+        tag: "private.message.create",
+        replyId,
+      }).value as PrivateEventMessageCreate;
+
+    console.log("[SCBBS formatted event]", {
+      name: e.name,
+      Platform: e.Platform,
+      BotId: e.BotId,
+      UserId: e.UserId,
+      MessageId: e.MessageId,
+      MessageText: e.MessageText,
+      replyId: e.replyId,
+      _tag: e["_tag"],
+    });
+
     cbp.send(e);
+    console.log("[SCBBS cbp.send] dispatched", {
+      MessageId: e.MessageId,
+      MessageText: e.MessageText,
+    });
   });
 
   const onactions = async (data: any, consume: any) => {
