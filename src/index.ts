@@ -6,25 +6,47 @@ import {
   FormatEvent,
   getConfigValue,
   PrivateEventMessageCreate,
+  PublicEventMessageCreate,
   ResultCode,
 } from "alemonjs";
 import { wsService as client } from "./wsService";
-import { OriginalMessageContent } from "./types";
+import {
+  Content,
+  GroupMessageContent,
+  OriginalMessageContent,
+} from "./types";
 import { formatMessageContent } from "./api/format";
-import { sendMessage, getMessage } from "./api/message";
+import {
+  getGroupMessage,
+  getMessage,
+  sendGroupMessage,
+  sendMessage,
+} from "./api/message";
 import { botConfig } from "./api/request";
 
 // 平台名称
 export const platform = "scbbs";
 
 export class API {
+  /** 获取私聊消息 */
   getMessage = async (messageId: string) => {
-    console.log('API getMessage', messageId);
-
+    console.log("API getMessage", messageId);
     const res = await getMessage(messageId);
-    res.data.data['message'] = res.data.data.content;
+    res.data.data["message"] = res.data.data.content;
     return res.data.data;
-  }
+  };
+
+  /** 获取群聊消息 */
+  getGroupMessage = async (messageId: string) => {
+    console.log("API getGroupMessage", messageId);
+    const res = await getGroupMessage(messageId);
+    const data = res.data.data;
+    // 兼容业务层对 content / message 的读取
+    if (data && typeof data === "object") {
+      data["message"] = data.content;
+    }
+    return data;
+  };
 }
 
 const apiInstance = new API();
@@ -46,23 +68,138 @@ const getBotConfig = (): Options => {
   return value[platform] || {};
 };
 
+const isContentArray = (content: unknown): content is Content[] =>
+  Array.isArray(content);
+
+/** 从 content 段提取纯文本 */
+const extractMessageText = (content: Content[] | string | undefined): string => {
+  if (!content) return "";
+  if (typeof content === "string") return content.trim();
+  return content
+    .filter((item) => item.type === "text")
+    .map((item) => item.data?.text || "")
+    .join("")
+    .trim();
+};
+
+/** 从 content 段提取 replyId */
+const extractReplyId = (
+  content: Content[] | string | undefined,
+): string | undefined => {
+  if (!isContentArray(content)) return undefined;
+  const replyId = content.find((item) => item.type === "reply")?.data?.replyId;
+  return replyId != null ? String(replyId) : undefined;
+};
+
+type MediaItem = {
+  Type: "image" | "audio" | "video" | "file" | "sticker" | "animation";
+  Url?: string;
+  FileId?: string;
+  FileName?: string;
+  FileSize?: number;
+  MimeType?: string;
+};
+
+/** 从 content 段提取媒体 */
+const extractMessageMedia = (
+  content: Content[] | string | undefined,
+): MediaItem[] => {
+  if (!isContentArray(content)) return [];
+
+  const media: MediaItem[] = [];
+  for (const item of content) {
+    if (item.type === "image") {
+      media.push({
+        Type: "image",
+        Url: item.data?.url,
+        FileName: item.data?.name,
+        FileSize: item.data?.size,
+      });
+    } else if (item.type === "audio") {
+      media.push({
+        Type: "audio",
+        Url: item.data?.url,
+        FileName: item.data?.name,
+        FileSize: item.data?.size,
+      });
+    } else if (item.type === "video") {
+      media.push({
+        Type: "video",
+        Url: item.data?.url,
+        FileName: item.data?.name,
+        FileSize: item.data?.size,
+      });
+    } else if (item.type === "file" || item.type === "scfile") {
+      media.push({
+        Type: "file",
+        Url: item.data?.url,
+        FileId:
+          item.data?.fileId != null ? String(item.data.fileId) : undefined,
+        FileName: item.data?.name,
+        FileSize: item.data?.size,
+      });
+    }
+  }
+  return media;
+};
+
+/** 判断是否 @ 了机器人 */
+const detectAtBot = (
+  content: Content[] | string | undefined,
+  botId: string,
+  botNickname?: string,
+): boolean => {
+  if (!isContentArray(content)) {
+    if (typeof content === "string" && botNickname) {
+      return content.includes(`@${botNickname}`);
+    }
+    return false;
+  }
+
+  for (const item of content) {
+    if (item.type === "at") {
+      const target = String(item.data?.id ?? item.data?.qq ?? "");
+      if (target && target === botId) return true;
+    }
+    if (item.type === "text" && botNickname) {
+      const text = item.data?.text || "";
+      if (text.includes(`@${botNickname}`)) return true;
+    }
+  }
+  return false;
+};
+
+const normalizeContentSegments = (
+  content: Content[] | string | undefined,
+): Content[] => {
+  if (isContentArray(content)) return content;
+  if (typeof content === "string" && content) {
+    return [{ type: "text", data: { text: content } }];
+  }
+  return [];
+};
+
 // 入口函数
 const main = () => {
   // 平台配置
   const config = getBotConfig();
   const value = getConfigValue() || {};
-  const master_id = config.master_id || value.master_id || [];
-  console.log('master_id', master_id);
+  const master_id: string[] = (config.master_id || value.master_id || []).map(
+    String,
+  );
+  const botId = String(config.uid || "");
 
-
+  console.log("[SCBBS] master_id", master_id, "botId", botId);
+  console.log("[SCBBS] config", {
+    host: config.host,
+    serverUrl: config.serverUrl,
+    account: config.account,
+    uid: config.uid,
+  });
 
   botConfig.serverUrl = config.serverUrl;
   botConfig.uploadUrl = config.uploadUrl;
-  void client.init(config.account, config.password, String(config.uid), config.host).catch((error) => {
-    console.error("SCBBS WS 初始化失败:", error);
-  });
 
-  // const url = `ws://127.0.0.1:${process.env?.port || 17117}`;
   console.log("[SCBBS cbp env]", {
     ALEMON_DIRECT_SOCK: process.env.__ALEMON_DIRECT_SOCK || "",
     ALEMON_IPC: process.env.__ALEMON_IPC || "",
@@ -70,34 +207,34 @@ const main = () => {
     port: process.env.port || "",
     cwd: process.cwd(),
   });
+
   const url = `ws://127.0.0.1:${process.env?.port || 17117}`;
   const cbp = cbpPlatform(url);
 
-  console.log(client.isConnected());
+  // 先注册业务事件，再 init 连接，避免重连补发时丢消息
+  const handlePrivateMessage = async (payload: OriginalMessageContent) => {
+    if (!payload || payload.isRecalled) return;
 
+    const content = normalizeContentSegments(payload.content);
+    // 规范化到 value，供业务层统一读取 content
+    const normalizedPayload = { ...payload, content };
 
-  client.on("chatMessage", async (payload: OriginalMessageContent) => {
-    console.log('master_id.includes(payload.author.id)', master_id.includes(String(payload.author.id)));
+    const userId = String(payload.author?.id ?? "");
+    if (!userId) return;
 
-    console.log("[WS chatMessage]", payload);
-    const userId = String(payload.author.id);
-    const botId = String(payload.toUser?.id || config.uid || "");
-    const replyId =
-      payload.content.find((content) => content.type === "reply")?.data
-        ?.replyId;
-    const messageText = payload.content
-      .filter((content) => content.type === "text")
-      .map((content) => content.data.text || "")
-      .join("")
-      .trim();
+    const eventBotId = String(payload.toUser?.id || botId);
+    const replyId = extractReplyId(content);
+    const messageText = extractMessageText(content);
+    const messageMedia = extractMessageMedia(content);
+    const isAtMe = detectAtBot(content, eventBotId, payload.toUser?.nickname);
 
-    const e: PrivateEventMessageCreate = FormatEvent.create(
-      "private.message.create",
-    )
+    const e = FormatEvent.create("private.message.create")
       .addPlatform({
         Platform: platform,
-        value: payload,
-        BotId: botId,
+        value: normalizedPayload,
+        BotId: eventBotId,
+        IsPrivate: true,
+        IsAtMe: isAtMe,
       })
       .addUser({
         UserId: userId,
@@ -105,7 +242,7 @@ const main = () => {
         UserKey: userId,
         UserAvatar: payload.author.headImg,
         IsMaster: master_id.includes(userId),
-        IsBot: false,
+        IsBot: userId === eventBotId,
       })
       .addMessage({
         MessageId: String(payload.id),
@@ -115,7 +252,7 @@ const main = () => {
         MessageText: messageText,
       })
       .addMedia({
-        MessageMedia: [],
+        MessageMedia: messageMedia,
       })
       .addOpen({
         OpenId: userId,
@@ -127,85 +264,223 @@ const main = () => {
 
     Object.assign(e, {
       IsPrivate: true,
-      IsAtMe: false,
+      IsAtMe: isAtMe,
       SpaceId: userId,
     });
 
-    console.log("[SCBBS formatted event]", {
-      name: e.name,
-      Platform: e.Platform,
-      BotId: e.BotId,
-      UserId: e.UserId,
+    console.log("[SCBBS private.message.create]", {
       MessageId: e.MessageId,
+      UserId: e.UserId,
       MessageText: e.MessageText,
-      replyId: e.replyId,
-      _tag: e["_tag"],
     });
 
     cbp.send(e);
-    console.log("[SCBBS cbp.send] dispatched", {
-      MessageId: e.MessageId,
-      MessageText: e.MessageText,
+  };
+
+  // ---------- 群聊消息收（后端 push: groupChatMessage） ----------
+  const handleGroupMessage = async (payload: GroupMessageContent) => {
+    if (!payload || payload.isRecalled) return;
+
+    const content = normalizeContentSegments(payload.content);
+    const groupId = String(payload.group?.id ?? payload.groupId ?? "");
+    const userId = String(payload.author?.id ?? payload.fromUserId ?? "");
+    if (!groupId || !userId) {
+      console.warn("[SCBBS groupChatMessage] missing groupId/userId", payload);
+      return;
+    }
+
+    // 忽略机器人自己发出的消息（后端通常已 exclude 发送方，双保险）
+    if (userId === botId) return;
+
+    const normalizedPayload = { ...payload, content };
+    const replyId = extractReplyId(content);
+    const messageText = extractMessageText(content);
+    const messageMedia = extractMessageMedia(content);
+    const isAtMe = detectAtBot(content, botId);
+
+    const e = FormatEvent.create("message.create")
+      .addPlatform({
+        Platform: platform,
+        value: normalizedPayload,
+        BotId: botId,
+        IsPrivate: false,
+        IsAtMe: isAtMe,
+      })
+      .addGuild({
+        GuildId: groupId,
+        SpaceId: groupId,
+      })
+      .addChannel({
+        ChannelId: groupId,
+      })
+      .addUser({
+        UserId: userId,
+        UserName: payload.author?.nickname,
+        UserKey: userId,
+        UserAvatar: payload.author?.headImg,
+        IsMaster: master_id.includes(userId),
+        IsBot: false,
+      })
+      .addMessage({
+        MessageId: String(payload.id),
+        ReplyId: replyId,
+      })
+      .addText({
+        MessageText: messageText,
+      })
+      .addMedia({
+        MessageMedia: messageMedia,
+      })
+      .addOpen({
+        OpenId: userId,
+      })
+      .add({
+        tag: "message.create",
+        replyId,
+        // 透传群信息，方便业务层展示
+        GroupName: payload.group?.name,
+      }).value as PublicEventMessageCreate;
+
+    Object.assign(e, {
+      IsPrivate: false,
+      IsAtMe: isAtMe,
+      SpaceId: groupId,
     });
-  });
+
+    console.log("[SCBBS message.create]", {
+      MessageId: e.MessageId,
+      ChannelId: e.ChannelId,
+      UserId: e.UserId,
+      MessageText: e.MessageText,
+      IsAtMe: isAtMe,
+    });
+
+    cbp.send(e);
+  };
+
+  // 仅处理实时消息；登录/重连后的历史与离线补发一律忽略
+  client.on("chatMessage", handlePrivateMessage);
+  client.on("groupChatMessage", handleGroupMessage);
+  // chatHistoryMessage / groupChatHistoryMessage 故意不订阅
+
+  void client
+    .init(config.account, config.password, botId, config.host)
+    .then(() => {
+      console.log("[SCBBS] platform ready, ws connected =", client.isConnected());
+    })
+    .catch((error) => {
+      console.error("SCBBS WS 初始化失败:", error);
+    });
+
+  // ---------- 消息发送 ----------
+  const sendPrivate = async (toUserId: string | number, format: DataEnums[]) => {
+    const msg = await formatMessageContent(format);
+    const payload = {
+      toUserId: Number(toUserId),
+      data: msg.filter(
+        (item): item is Exclude<typeof item, null> => item !== null,
+      ),
+    };
+    console.log("[SCBBS sendPrivate]", payload);
+    return sendMessage(payload);
+  };
+
+  const sendGroup = async (groupId: string | number, format: DataEnums[]) => {
+    const msg = await formatMessageContent(format);
+    const payload = {
+      groupId: Number(groupId),
+      data: msg.filter(
+        (item): item is Exclude<typeof item, null> => item !== null,
+      ),
+    };
+    console.log("[SCBBS sendGroup]", payload);
+    return sendGroupMessage(payload);
+  };
 
   const onactions = async (data: any, consume: any) => {
-
     switch (data.action) {
       case "message.send": {
-        const toUserId = data.payload.event.UserId; // 接收用户ID
-        const message = data.payload.params.format as DataEnums[]; // 消息内容
-        const msg = await formatMessageContent(message)
-        const sendPayload = {
-          toUserId: Number(toUserId),
-          data: msg.filter((item): item is Exclude<typeof item, null> => item !== null),
-        };
+        const event = data.payload.event;
+        const format = data.payload.params.format as DataEnums[];
+        const eventName = event?.name as string;
 
-        console.log("[SCBBS message.send] about to send", {
-          toUserId,
-          rawFormat: message,
-          payload: sendPayload,
-        });
+        try {
+          let res: any;
 
-        const res = await sendMessage(sendPayload)
-          .then((res) => {
-            return createResult(ResultCode.Ok, data.action, res)
-          }).catch((err) => {
-            return createResult(ResultCode.Fail, data.action, err);
-          })
+          if (
+            eventName === "message.create" ||
+            (!eventName?.startsWith("private.") &&
+              (event?.ChannelId || event?.GuildId || event?.SpaceId))
+          ) {
+            // 群聊：ChannelId / GuildId / SpaceId 均为群 id
+            const groupId =
+              event.ChannelId || event.GuildId || event.SpaceId;
+            res = await sendGroup(groupId, format);
+          } else {
+            // 私聊：发给 UserId
+            const toUserId = event.UserId || event.OpenId;
+            res = await sendPrivate(toUserId, format);
+          }
 
-        return consume([res])
+          return consume([createResult(ResultCode.Ok, data.action, res)]);
+        } catch (err) {
+          console.error("[SCBBS message.send] failed", err);
+          return consume([createResult(ResultCode.Fail, data.action, err)]);
+        }
       }
     }
   };
 
   cbp.onactions((data, consume) => void onactions(data, consume));
 
+  // ---------- 主动 API（与 onebot 对齐的 active.send） ----------
   const onapis = async (data: any, consume: any) => {
-    const key = data.payload?.key as keyof API;
+    const key = data.payload?.key as string;
+    const params = data.payload?.params ?? [];
 
-    if (client[key]) {
-      const params = data.payload.params;
-      if (typeof client[key] === "function") {
-        const res = await (client[key] as (...args: any[]) => any)(...params);
-        consume([createResult(ResultCode.Ok, "请求完成", res)]);
-      } else {
-        consume([
-          createResult(ResultCode.Fail, "未知请求，请尝试升级版本", null),
-        ]);
+    // 支持 active.send.channel / active.send.user 路径
+    if (key === "active.send.channel" || key === "channel") {
+      try {
+        const [channelId, format] = params;
+        const res = await sendGroup(channelId, format as DataEnums[]);
+        return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+      } catch (err) {
+        return consume([createResult(ResultCode.Fail, "请求失败", err)]);
       }
-    } else if (apiInstance[key] && typeof apiInstance[key] === "function") {
-
-      const res = await (apiInstance[key] as (...args: any[]) => any)(...data.payload.params);
-      consume([createResult(ResultCode.Ok, "请求完成", res)]);
-
-    } else {
-      consume([
-        createResult(ResultCode.Fail, "未知请求，请尝试升级版本", null),
-      ]);
-
     }
+
+    if (key === "active.send.user" || key === "user") {
+      try {
+        const [userId, format] = params;
+        const res = await sendPrivate(userId, format as DataEnums[]);
+        return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+      } catch (err) {
+        return consume([createResult(ResultCode.Fail, "请求失败", err)]);
+      }
+    }
+
+    // 兼容旧逻辑：直接挂在 socket 客户端上的方法
+    if ((client as any)[key] && typeof (client as any)[key] === "function") {
+      const res = await (client as any)[key](...params);
+      return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+    }
+
+    // API 实例方法
+    if (
+      apiInstance[key as keyof API] &&
+      typeof apiInstance[key as keyof API] === "function"
+    ) {
+      const res = await (apiInstance[key as keyof API] as (
+        ...args: any[]
+      ) => any)(...params);
+      return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+    }
+
+    return consume([
+      createResult(ResultCode.Fail, "未知请求，请尝试升级版本", null),
+    ]);
   };
+
   cbp.onapis((data, consume) => void onapis(data, consume));
 };
 

@@ -60,13 +60,22 @@ export const getOnlineStatus = (uid: number) => {
   return request.get(`/chat/status/${uid}`);
 };
 
-/** 发送消息 */
+/** 发送私聊消息 */
 export const sendMessage = (data: { toUserId: number; data: Content[] }) => {
   console.log("[SCBBS sendMessage API] request", data);
   return request.post("/chat/message/send", data);
 };
 
-/** 获取聊天记录 */
+/** 发送群聊消息 POST /chat/group/message/send */
+export const sendGroupMessage = (data: {
+  groupId: number;
+  data: Content[];
+}) => {
+  console.log("[SCBBS sendGroupMessage API] request", data);
+  return request.post("/chat/group/message/send", data);
+};
+
+/** 获取私聊聊天记录 */
 export const getChatMessages = (query: {
   withUserId: number;
   page: number;
@@ -79,14 +88,41 @@ export const getChatMessages = (query: {
   });
 };
 
-// 获取消息详情
-export const getMessage = (messageId: string) => {
+/** 获取群聊聊天记录 GET /chat/group/message/history */
+export const getGroupChatMessages = (query: {
+  groupId: number | string;
+  page?: number;
+  limit?: number;
+}) => {
+  const { groupId, page = 1, limit = 20 } = query;
+  return request.get("/chat/group/message/history", {
+    params: { groupId, page, limit },
+  });
+};
+
+/** 获取私聊消息详情 */
+export const getMessage = (messageId: string | number) => {
   return request.get(`/chat/msg/${messageId}`);
 };
 
-// 撤回消息
+/** 获取群聊消息详情 GET /chat/group/msg/:id */
+export const getGroupMessage = (messageId: string | number) => {
+  return request.get(`/chat/group/msg/${messageId}`);
+};
+
+/** 标记群聊已读 */
+export const markGroupRead = (groupId: number | string) => {
+  return request.post(`/chat/group/message/read/${groupId}`);
+};
+
+/** 撤回私聊消息 */
 export const recallMessage = (messageId: number) => {
   return request.post(`/chat/message/recall/${messageId}`);
+};
+
+/** 撤回群聊消息 */
+export const recallGroupMessage = (messageId: number) => {
+  return request.post(`/chat/group/message/recall/${messageId}`);
 };
 
 /**

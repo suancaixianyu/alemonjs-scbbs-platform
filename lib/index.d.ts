@@ -1,6 +1,7 @@
 export declare const platform = "scbbs";
 export declare class API {
     getMessage: (messageId: string) => Promise<any>;
+    getGroupMessage: (messageId: string) => Promise<any>;
 }
 export type Options = {
     account: string;

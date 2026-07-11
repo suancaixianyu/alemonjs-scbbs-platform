@@ -5,15 +5,48 @@ export interface OriginalMessageContent {
         id: number;
         nickname: string;
         headImg: string;
+        roles?: {
+            id: number;
+            name?: string;
+        }[];
     };
-    content: Content[];
+    toUser?: {
+        id: number;
+        nickname: string;
+        headImg: string;
+    };
+    content: Content[] | string;
     isRecalled: boolean;
-    isRead: boolean;
+    isRead?: boolean;
     createdAt: string;
     [key: string]: any;
 }
+export interface GroupMessageContent {
+    id: number;
+    author: {
+        id: number;
+        nickname: string;
+        headImg: string;
+        roles?: {
+            id: number;
+            name?: string;
+        }[];
+    };
+    group: {
+        id: number;
+        name: string;
+        avatar?: string;
+        isPublic?: boolean;
+    };
+    groupId?: number;
+    fromUserId?: number;
+    content: Content[] | string;
+    isRecalled: boolean;
+    createdAt?: string;
+    [key: string]: any;
+}
 export interface Content {
-    type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile";
+    type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at";
     data: {
         replyId?: number;
         url?: string;
@@ -24,6 +57,8 @@ export interface Content {
         duration?: number;
         width?: number;
         height?: number;
+        id?: number | string;
+        qq?: number | string;
         [key: string]: any;
     };
 }

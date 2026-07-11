@@ -1,31 +1,63 @@
 import type { AxiosError, AxiosResponse } from "axios";
 
+/** 私聊消息（WS: chatMessage） */
 export interface OriginalMessageContent {
   id: number;
   author: {
     id: number;
     nickname: string;
     headImg: string;
+    roles?: { id: number; name?: string }[];
   };
-  content: Content[];
+  toUser?: {
+    id: number;
+    nickname: string;
+    headImg: string;
+  };
+  content: Content[] | string;
   isRecalled: boolean;
-  isRead: boolean;
+  isRead?: boolean;
   createdAt: string;
   [key: string]: any;
 }
 
+/** 群聊消息（WS: groupChatMessage） */
+export interface GroupMessageContent {
+  id: number;
+  author: {
+    id: number;
+    nickname: string;
+    headImg: string;
+    roles?: { id: number; name?: string }[];
+  };
+  group: {
+    id: number;
+    name: string;
+    avatar?: string;
+    isPublic?: boolean;
+  };
+  groupId?: number;
+  fromUserId?: number;
+  content: Content[] | string;
+  isRecalled: boolean;
+  createdAt?: string;
+  [key: string]: any;
+}
+
 export interface Content {
-  type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile";
+  type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at";
   data: {
     replyId?: number; // 仅回复类型需要
     url?: string; // 仅图片、音频、视频类型需要
-    fileId?: number; // 仅scfile类型需要, 社区资源文件ID
+    fileId?: number; // 仅 scfile 类型需要, 社区资源文件ID
     name?: string; // 仅图片、文件、音频、视频类型需要
     size?: number; // 仅文件、音频、视频类型需要
-    text?: string; // 仅文件类型需要
+    text?: string; // 文本 / 部分文件描述
     duration?: number; // 仅音频和视频类型需要
     width?: number; // 仅图片和视频类型需要
     height?: number; // 仅图片和视频类型需要
+    id?: number | string; // at 用户 id
+    qq?: number | string; // 兼容 cq 风格 at
     [key: string]: any;
   };
 }
