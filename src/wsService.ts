@@ -9,6 +9,7 @@ class GlobalWSService {
   socket: Socket | null = null;
   private handlers: Record<string, EventHandler[]> = {};
   private connecting: Promise<Socket> | null = null;
+  private authenticatedUserId = "";
   private lastAuth: {
     account: string;
     password: string;
@@ -58,6 +59,9 @@ class GlobalWSService {
         );
       }
       botConfig.token = token;
+      if (user?.id != null) {
+        this.authenticatedUserId = String(user.id);
+      }
       console.log("[SCBBS] HTTP login ok", {
         uid: user?.id,
         nickname: user?.nickname,
@@ -70,20 +74,23 @@ class GlobalWSService {
       }
     }
 
+    const authenticatedUserId = this.authenticatedUserId || String(userId);
+
     // 2. 复用已有 socket
     if (this.socket) {
-      this.socket.auth = { userId, token: botConfig.token };
+      // 后端只接受 JWT，并从 JWT 中解析用户身份，不再信任客户端 userId。
+      this.socket.auth = { token: botConfig.token };
       if (!this.socket.connected) {
         this.socket.connect();
         await this.waitConnected(this.socket, 15000);
       }
-      await this.logOnlineStatus(userId);
+      await this.logOnlineStatus(authenticatedUserId);
       return this.socket;
     }
 
     // 3. 新建连接：先 autoConnect=false，挂好日志后再 connect，避免丢事件
     this.socket = io(host, {
-      auth: { userId, token: botConfig.token },
+      auth: { token: botConfig.token },
       transports: ["websocket"],
       autoConnect: false,
       reconnection: true,
@@ -93,8 +100,13 @@ class GlobalWSService {
     });
 
     this.socket.on("connect", () => {
-      console.log("✅ WS connected:", this.socket?.id, "userId:", userId);
-      void this.logOnlineStatus(userId);
+      console.log(
+        "✅ WS connected:",
+        this.socket?.id,
+        "userId:",
+        authenticatedUserId,
+      );
+      void this.logOnlineStatus(authenticatedUserId);
     });
 
     this.socket.on("disconnect", (reason) => {
@@ -120,7 +132,7 @@ class GlobalWSService {
 
     this.socket.connect();
     await this.waitConnected(this.socket, 15000);
-    await this.logOnlineStatus(userId);
+    await this.logOnlineStatus(authenticatedUserId);
     return this.socket;
   }
 

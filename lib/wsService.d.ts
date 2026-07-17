@@ -4,6 +4,7 @@ declare class GlobalWSService {
     socket: Socket | null;
     private handlers;
     private connecting;
+    private authenticatedUserId;
     private lastAuth;
     init(account: string, password: string, userId: string, host: string): Promise<Socket>;
     private doInit;
