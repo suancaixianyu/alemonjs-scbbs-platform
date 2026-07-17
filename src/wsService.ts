@@ -10,6 +10,7 @@ class GlobalWSService {
   private handlers: Record<string, EventHandler[]> = {};
   private connecting: Promise<Socket> | null = null;
   private authenticatedUserId = "";
+  private authenticatedNickname = "";
   private lastAuth: {
     account: string;
     password: string;
@@ -62,6 +63,9 @@ class GlobalWSService {
       if (user?.id != null) {
         this.authenticatedUserId = String(user.id);
       }
+      if (user?.nickname != null) {
+        this.authenticatedNickname = String(user.nickname);
+      }
       console.log("[SCBBS] HTTP login ok", {
         uid: user?.id,
         nickname: user?.nickname,
@@ -69,7 +73,7 @@ class GlobalWSService {
       });
       if (user?.id != null && String(user.id) !== String(userId)) {
         console.warn(
-          `[SCBBS] 配置 uid=${userId} 与登录账号 uid=${user.id} 不一致，将以登录 uid 为准做鉴权显示`,
+          `[SCBBS] 配置 uid=${userId} 与登录账号 uid=${user.id} 不一致，将以登录 uid 为准判定 @自己`,
         );
       }
     }
@@ -209,6 +213,16 @@ class GlobalWSService {
   /** 判断是否已经初始化 */
   isConnected() {
     return !!this.socket?.connected;
+  }
+
+  /** 登录后的真实用户 id（优先于配置 uid） */
+  getAuthenticatedUserId() {
+    return this.authenticatedUserId;
+  }
+
+  /** 登录后的昵称，用于文本 @昵称 兜底判定 */
+  getAuthenticatedNickname() {
+    return this.authenticatedNickname;
   }
 
   /** 重新登录并连接（token 失效时） */

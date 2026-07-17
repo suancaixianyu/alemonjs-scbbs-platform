@@ -50,14 +50,17 @@ export interface Content {
     replyId?: number; // 仅回复类型需要
     url?: string; // 仅图片、音频、视频类型需要
     fileId?: number; // 仅 scfile 类型需要, 社区资源文件ID
-    name?: string; // 仅图片、文件、音频、视频类型需要
+    name?: string; // 图片/文件名；at 段为被 @ 用户昵称
     size?: number; // 仅文件、音频、视频类型需要
     text?: string; // 文本 / 部分文件描述
     duration?: number; // 仅音频和视频类型需要
     width?: number; // 仅图片和视频类型需要
     height?: number; // 仅图片和视频类型需要
     id?: number | string; // at 用户 id
-    qq?: number | string; // 兼容 cq 风格 at
+    qq?: number | string; // at 用户 id（后端主字段，cq 风格）
+    nickname?: string; // at 昵称兼容字段
+    userId?: number | string; // at 用户 id 兼容字段
+    uid?: number | string; // at 用户 id 兼容字段
     [key: string]: any;
   };
 }

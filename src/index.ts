@@ -143,27 +143,56 @@ const extractMessageMedia = (
   return media;
 };
 
-/** 判断是否 @ 了机器人 */
+/** 从 at 段提取被 @ 的目标用户 id（后端主字段为 qq，兼容 id / userId） */
+const extractAtTargetId = (data: Content["data"] | undefined): string => {
+  if (!data) return "";
+  const raw = data.qq ?? data.id ?? data.userId ?? data.uid ?? "";
+  return raw != null && raw !== "" ? String(raw).trim() : "";
+};
+
+/** 从 at 段提取展示名（兼容 name / nickname） */
+const extractAtTargetName = (data: Content["data"] | undefined): string => {
+  if (!data) return "";
+  const raw = data.name ?? data.nickname ?? "";
+  return raw != null && raw !== "" ? String(raw).trim() : "";
+};
+
+/**
+ * 判断 content 段是否 @ 了机器人自己。
+ * 接收格式示例：
+ * { type: "at", data: { qq: "用户ID", name: "临时机器人" } }
+ */
 const detectAtBot = (
   content: Content[] | string | undefined,
-  botId: string,
-  botNickname?: string,
+  botIds: string | string[],
+  botNicknames?: string | string[],
 ): boolean => {
+  const ids = (Array.isArray(botIds) ? botIds : [botIds])
+    .map((id) => String(id ?? "").trim())
+    .filter(Boolean);
+  const nicknames = (Array.isArray(botNicknames) ? botNicknames : [botNicknames])
+    .map((n) => String(n ?? "").trim())
+    .filter(Boolean);
+
   if (!isContentArray(content)) {
-    if (typeof content === "string" && botNickname) {
-      return content.includes(`@${botNickname}`);
+    if (typeof content === "string" && nicknames.length) {
+      return nicknames.some((n) => content.includes(`@${n}`));
     }
     return false;
   }
 
   for (const item of content) {
     if (item.type === "at") {
-      const target = String(item.data?.id ?? item.data?.qq ?? "");
-      if (target && target === botId) return true;
+      const targetId = extractAtTargetId(item.data);
+      if (targetId && ids.includes(targetId)) return true;
+
+      // 部分消息只有 name 没有 qq，用昵称兜底
+      const targetName = extractAtTargetName(item.data);
+      if (targetName && nicknames.some((n) => n === targetName)) return true;
     }
-    if (item.type === "text" && botNickname) {
+    if (item.type === "text" && nicknames.length) {
       const text = item.data?.text || "";
-      if (text.includes(`@${botNickname}`)) return true;
+      if (nicknames.some((n) => text.includes(`@${n}`))) return true;
     }
   }
   return false;
@@ -179,6 +208,20 @@ const normalizeContentSegments = (
   return [];
 };
 
+/** 从 payload 取消息段：优先 content，兼容 data 字段 */
+const pickContentFromPayload = (payload: {
+  content?: Content[] | string;
+  data?: Content[] | string;
+}): Content[] | string | undefined => {
+  if (isContentArray(payload.content) || typeof payload.content === "string") {
+    return payload.content;
+  }
+  if (isContentArray(payload.data) || typeof payload.data === "string") {
+    return payload.data;
+  }
+  return payload.content ?? payload.data;
+};
+
 // 入口函数
 const main = () => {
   // 平台配置
@@ -187,9 +230,18 @@ const main = () => {
   const master_id: string[] = (config.master_id || value.master_id || []).map(
     String,
   );
-  const botId = String(config.uid || "");
+  // 配置 uid；登录后若不一致会以登录 uid 为准
+  const configBotId = String(config.uid || "");
 
-  console.log("[SCBBS] master_id", master_id, "botId", botId);
+  const resolveBotId = () =>
+    client.getAuthenticatedUserId() || configBotId;
+  const resolveBotNickname = () => client.getAuthenticatedNickname() || "";
+  const resolveBotIds = () => {
+    const ids = [resolveBotId(), configBotId].filter(Boolean);
+    return [...new Set(ids)];
+  };
+
+  console.log("[SCBBS] master_id", master_id, "configBotId", configBotId);
   console.log("[SCBBS] config", {
     host: config.host,
     serverUrl: config.serverUrl,
@@ -215,18 +267,23 @@ const main = () => {
   const handlePrivateMessage = async (payload: OriginalMessageContent) => {
     if (!payload || payload.isRecalled) return;
 
-    const content = normalizeContentSegments(payload.content);
+    const content = normalizeContentSegments(pickContentFromPayload(payload));
     // 规范化到 value，供业务层统一读取 content
     const normalizedPayload = { ...payload, content };
 
     const userId = String(payload.author?.id ?? "");
     if (!userId) return;
 
+    const botId = resolveBotId();
     const eventBotId = String(payload.toUser?.id || botId);
     const replyId = extractReplyId(content);
     const messageText = extractMessageText(content);
     const messageMedia = extractMessageMedia(content);
-    const isAtMe = detectAtBot(content, eventBotId, payload.toUser?.nickname);
+    const isAtMe = detectAtBot(
+      content,
+      [eventBotId, botId, configBotId].filter(Boolean),
+      [payload.toUser?.nickname, resolveBotNickname()].filter(Boolean) as string[],
+    );
 
     const e = FormatEvent.create("private.message.create")
       .addPlatform({
@@ -281,7 +338,7 @@ const main = () => {
   const handleGroupMessage = async (payload: GroupMessageContent) => {
     if (!payload || payload.isRecalled) return;
 
-    const content = normalizeContentSegments(payload.content);
+    const content = normalizeContentSegments(pickContentFromPayload(payload));
     const groupId = String(payload.group?.id ?? payload.groupId ?? "");
     const userId = String(payload.author?.id ?? payload.fromUserId ?? "");
     if (!groupId || !userId) {
@@ -289,14 +346,19 @@ const main = () => {
       return;
     }
 
+    const botId = resolveBotId();
+    const botIds = resolveBotIds();
+    const botNickname = resolveBotNickname();
+
     // 忽略机器人自己发出的消息（后端通常已 exclude 发送方，双保险）
-    if (userId === botId) return;
+    if (botIds.includes(userId)) return;
 
     const normalizedPayload = { ...payload, content };
     const replyId = extractReplyId(content);
     const messageText = extractMessageText(content);
     const messageMedia = extractMessageMedia(content);
-    const isAtMe = detectAtBot(content, botId);
+    // at 段: { type: "at", data: { qq: "用户ID", name: "昵称" } }
+    const isAtMe = detectAtBot(content, botIds, botNickname);
 
     const e = FormatEvent.create("message.create")
       .addPlatform({
@@ -353,6 +415,14 @@ const main = () => {
       UserId: e.UserId,
       MessageText: e.MessageText,
       IsAtMe: isAtMe,
+      atTargets: isContentArray(content)
+        ? content
+            .filter((item) => item.type === "at")
+            .map((item) => ({
+              qq: extractAtTargetId(item.data),
+              name: extractAtTargetName(item.data),
+            }))
+        : [],
     });
 
     cbp.send(e);
@@ -364,7 +434,7 @@ const main = () => {
   // chatHistoryMessage / groupChatHistoryMessage 故意不订阅
 
   void client
-    .init(config.account, config.password, botId, config.host)
+    .init(config.account, config.password, configBotId, config.host)
     .then(() => {
       console.log("[SCBBS] platform ready, ws connected =", client.isConnected());
     })

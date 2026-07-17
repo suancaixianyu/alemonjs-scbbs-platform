@@ -18,15 +18,19 @@ export const formatMessageContent = async (
         };
       }
 
-      // 群聊 @ 用户
+      // 群聊 @ 用户：后端格式 { type: "at", data: { qq, name } }
       if (item.type === "Mention" || item.type === "At") {
         const targetId = (item as any).value ?? (item as any).options?.userId;
         if (targetId == null || targetId === "") return null;
+        const qq = String(targetId);
+        const name = (item as any).options?.name;
         return {
           type: "at",
           data: {
-            id: Number(targetId) || targetId,
-            name: (item as any).options?.name,
+            qq,
+            // 兼容旧字段
+            id: Number(qq) || qq,
+            ...(name != null && name !== "" ? { name: String(name) } : {}),
           },
         };
       }

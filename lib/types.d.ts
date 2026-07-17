@@ -59,6 +59,9 @@ export interface Content {
         height?: number;
         id?: number | string;
         qq?: number | string;
+        nickname?: string;
+        userId?: number | string;
+        uid?: number | string;
         [key: string]: any;
     };
 }
