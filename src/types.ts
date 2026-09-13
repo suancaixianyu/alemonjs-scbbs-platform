@@ -45,7 +45,16 @@ export interface GroupMessageContent {
 }
 
 export interface Content {
-  type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at";
+  type:
+    | "image"
+    | "file"
+    | "audio"
+    | "video"
+    | "text"
+    | "reply"
+    | "scfile"
+    | "at"
+    | "ai";
   data: {
     replyId?: number; // 仅回复类型需要
     url?: string; // 仅图片、音频、视频类型需要
@@ -61,8 +70,28 @@ export interface Content {
     nickname?: string; // at 昵称兼容字段
     userId?: number | string; // at 用户 id 兼容字段
     uid?: number | string; // at 用户 id 兼容字段
+    aiProgress?: AIProgress;
     [key: string]: any;
   };
+}
+
+export type AIProgressStatus =
+  "working" | "completed" | "failed" | "interrupted";
+
+export type AIProgressStepType =
+  "status" | "tool" | "command" | "result" | "thought_summary";
+
+export interface AIProgressStep {
+  type: AIProgressStepType;
+  summary: string;
+  command?: string;
+  status?: AIProgressStatus;
+}
+
+export interface AIProgress {
+  status: AIProgressStatus;
+  collapsed: boolean;
+  steps: AIProgressStep[];
 }
 
 export interface Api extends AxiosResponse {

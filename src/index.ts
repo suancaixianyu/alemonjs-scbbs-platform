@@ -10,17 +10,21 @@ import {
   ResultCode,
 } from "alemonjs";
 import { wsService as client } from "./wsService";
-import {
-  Content,
-  GroupMessageContent,
-  OriginalMessageContent,
-} from "./types";
+import { Content, GroupMessageContent, OriginalMessageContent } from "./types";
 import { formatMessageContent } from "./api/format";
 import {
   getGroupMessage,
   getMessage,
   sendGroupMessage,
   sendMessage,
+  startAIProgressMessage,
+  updateAIProgressMessage,
+} from "./api/message";
+export { startAIProgressMessage, updateAIProgressMessage } from "./api/message";
+export type {
+  AIProgressMessageHandle,
+  StartAIProgressMessageOptions,
+  UpdateAIProgressMessageOptions,
 } from "./api/message";
 import { botConfig } from "./api/request";
 
@@ -47,6 +51,12 @@ export class API {
     }
     return data;
   };
+
+  /** 创建 AI 工作占位消息 */
+  startAIProgressMessage = startAIProgressMessage;
+
+  /** 追加进度或写入 AI 最终状态 */
+  updateAIProgressMessage = updateAIProgressMessage;
 }
 
 const apiInstance = new API();
@@ -72,7 +82,9 @@ const isContentArray = (content: unknown): content is Content[] =>
   Array.isArray(content);
 
 /** 从 content 段提取纯文本 */
-const extractMessageText = (content: Content[] | string | undefined): string => {
+const extractMessageText = (
+  content: Content[] | string | undefined,
+): string => {
   if (!content) return "";
   if (typeof content === "string") return content.trim();
   return content
@@ -170,7 +182,9 @@ const detectAtBot = (
   const ids = (Array.isArray(botIds) ? botIds : [botIds])
     .map((id) => String(id ?? "").trim())
     .filter(Boolean);
-  const nicknames = (Array.isArray(botNicknames) ? botNicknames : [botNicknames])
+  const nicknames = (
+    Array.isArray(botNicknames) ? botNicknames : [botNicknames]
+  )
     .map((n) => String(n ?? "").trim())
     .filter(Boolean);
 
@@ -233,8 +247,7 @@ const main = () => {
   // 配置 uid；登录后若不一致会以登录 uid 为准
   const configBotId = String(config.uid || "");
 
-  const resolveBotId = () =>
-    client.getAuthenticatedUserId() || configBotId;
+  const resolveBotId = () => client.getAuthenticatedUserId() || configBotId;
   const resolveBotNickname = () => client.getAuthenticatedNickname() || "";
   const resolveBotIds = () => {
     const ids = [resolveBotId(), configBotId].filter(Boolean);
@@ -282,7 +295,9 @@ const main = () => {
     const isAtMe = detectAtBot(
       content,
       [eventBotId, botId, configBotId].filter(Boolean),
-      [payload.toUser?.nickname, resolveBotNickname()].filter(Boolean) as string[],
+      [payload.toUser?.nickname, resolveBotNickname()].filter(
+        Boolean,
+      ) as string[],
     );
 
     const e = FormatEvent.create("private.message.create")
@@ -436,14 +451,20 @@ const main = () => {
   void client
     .init(config.account, config.password, configBotId, config.host)
     .then(() => {
-      console.log("[SCBBS] platform ready, ws connected =", client.isConnected());
+      console.log(
+        "[SCBBS] platform ready, ws connected =",
+        client.isConnected(),
+      );
     })
     .catch((error) => {
       console.error("SCBBS WS 初始化失败:", error);
     });
 
   // ---------- 消息发送 ----------
-  const sendPrivate = async (toUserId: string | number, format: DataEnums[]) => {
+  const sendPrivate = async (
+    toUserId: string | number,
+    format: DataEnums[],
+  ) => {
     const msg = await formatMessageContent(format);
     const payload = {
       toUserId: Number(toUserId),
@@ -483,8 +504,7 @@ const main = () => {
               (event?.ChannelId || event?.GuildId || event?.SpaceId))
           ) {
             // 群聊：ChannelId / GuildId / SpaceId 均为群 id
-            const groupId =
-              event.ChannelId || event.GuildId || event.SpaceId;
+            const groupId = event.ChannelId || event.GuildId || event.SpaceId;
             res = await sendGroup(groupId, format);
           } else {
             // 私聊：发给 UserId
@@ -540,9 +560,9 @@ const main = () => {
       apiInstance[key as keyof API] &&
       typeof apiInstance[key as keyof API] === "function"
     ) {
-      const res = await (apiInstance[key as keyof API] as (
-        ...args: any[]
-      ) => any)(...params);
+      const res = await (
+        apiInstance[key as keyof API] as (...args: any[]) => any
+      )(...params);
       return consume([createResult(ResultCode.Ok, "请求完成", res)]);
     }
 

@@ -1,4 +1,4 @@
-import { Content } from "../types";
+import { AIProgressStatus, AIProgressStep, Content } from "../types";
 type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 export declare const getOnlineStatus: (uid: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const sendMessage: (data: {
@@ -9,6 +9,32 @@ export declare const sendGroupMessage: (data: {
     groupId: number;
     data: Content[];
 }) => Promise<import("axios").AxiosResponse<any, any, {}>>;
+export type AIChatScope = "private" | "group";
+export interface StartAIProgressMessageOptions {
+    scope: AIChatScope;
+    targetId: number | string;
+    text?: string;
+    summary?: string;
+    steps?: AIProgressStep[];
+}
+export interface UpdateAIProgressMessageOptions {
+    scope: AIChatScope;
+    messageId: number | string;
+    text?: string;
+    status?: AIProgressStatus;
+    collapsed?: boolean;
+    steps?: AIProgressStep[];
+    appendStep?: AIProgressStep;
+}
+export interface AIProgressMessageHandle {
+    scope: AIChatScope;
+    messageId: number;
+    targetId?: number;
+    content: Content[];
+    message: any;
+}
+export declare const startAIProgressMessage: (options: StartAIProgressMessageOptions) => Promise<AIProgressMessageHandle>;
+export declare const updateAIProgressMessage: (options: UpdateAIProgressMessageOptions) => Promise<AIProgressMessageHandle>;
 export declare const getChatMessages: (query: {
     withUserId: number;
     page: number;

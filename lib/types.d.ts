@@ -46,7 +46,7 @@ export interface GroupMessageContent {
     [key: string]: any;
 }
 export interface Content {
-    type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at";
+    type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at" | "ai";
     data: {
         replyId?: number;
         url?: string;
@@ -62,8 +62,22 @@ export interface Content {
         nickname?: string;
         userId?: number | string;
         uid?: number | string;
+        aiProgress?: AIProgress;
         [key: string]: any;
     };
+}
+export type AIProgressStatus = "working" | "completed" | "failed" | "interrupted";
+export type AIProgressStepType = "status" | "tool" | "command" | "result" | "thought_summary";
+export interface AIProgressStep {
+    type: AIProgressStepType;
+    summary: string;
+    command?: string;
+    status?: AIProgressStatus;
+}
+export interface AIProgress {
+    status: AIProgressStatus;
+    collapsed: boolean;
+    steps: AIProgressStep[];
 }
 export interface Api extends AxiosResponse {
     data: {
