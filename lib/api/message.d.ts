@@ -1,5 +1,5 @@
 import { AIProgressStatus, AIProgressStep, Content } from "../types";
-type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
+export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 export declare const getOnlineStatus: (uid: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const sendMessage: (data: {
     toUserId: number;
@@ -16,6 +16,7 @@ export interface StartAIProgressMessageOptions {
     text?: string;
     summary?: string;
     steps?: AIProgressStep[];
+    stepImage?: ImageUploadSource;
 }
 export interface UpdateAIProgressMessageOptions {
     scope: AIChatScope;
@@ -25,6 +26,7 @@ export interface UpdateAIProgressMessageOptions {
     collapsed?: boolean;
     steps?: AIProgressStep[];
     appendStep?: AIProgressStep;
+    stepImage?: ImageUploadSource;
 }
 export interface AIProgressMessageHandle {
     scope: AIChatScope;
@@ -51,4 +53,3 @@ export declare const markGroupRead: (groupId: number | string) => Promise<import
 export declare const recallMessage: (messageId: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const recallGroupMessage: (messageId: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const uploadImageToR2: (source: ImageUploadSource, key?: string) => Promise<string>;
-export {};

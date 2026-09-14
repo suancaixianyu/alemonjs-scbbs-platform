@@ -6,7 +6,7 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import mime from "mime-types";
 import path from "path";
 
-type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
+export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 
 const getImageContentTypeFromBuffer = (buffer: Buffer): string => {
   if (
@@ -83,6 +83,7 @@ export interface StartAIProgressMessageOptions {
   text?: string;
   summary?: string;
   steps?: AIProgressStep[];
+  stepImage?: ImageUploadSource;
 }
 
 export interface UpdateAIProgressMessageOptions {
@@ -93,6 +94,7 @@ export interface UpdateAIProgressMessageOptions {
   collapsed?: boolean;
   steps?: AIProgressStep[];
   appendStep?: AIProgressStep;
+  stepImage?: ImageUploadSource;
 }
 
 export interface AIProgressMessageHandle {
@@ -170,6 +172,10 @@ export const startAIProgressMessage = async (
   if (options.summary) {
     steps.push({ type: "status", summary: options.summary });
   }
+  if (options.stepImage && steps.length > 0) {
+    const imageUrl = await uploadImageToR2(options.stepImage);
+    steps[steps.length - 1] = { ...steps[steps.length - 1], imageUrl };
+  }
   const content = createAIContent(options.text ?? "", "working", false, steps);
   const response =
     options.scope === "group"
@@ -216,7 +222,15 @@ export const updateAIProgressMessage = async (
     : Array.isArray(previousProgress?.steps)
       ? [...previousProgress.steps]
       : [];
-  if (options.appendStep) steps.push(options.appendStep);
+  if (options.appendStep) {
+    const imageUrl = options.stepImage
+      ? await uploadImageToR2(options.stepImage)
+      : undefined;
+    steps.push({
+      ...options.appendStep,
+      ...(imageUrl ? { imageUrl } : {}),
+    });
+  }
 
   const collapsed = options.collapsed ?? (status === "working" ? false : true);
   const nextAI: Content = {

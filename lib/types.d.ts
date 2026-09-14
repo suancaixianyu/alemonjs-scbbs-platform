@@ -73,6 +73,7 @@ export interface AIProgressStep {
     summary: string;
     command?: string;
     status?: AIProgressStatus;
+    imageUrl?: string;
 }
 export interface AIProgress {
     status: AIProgressStatus;
