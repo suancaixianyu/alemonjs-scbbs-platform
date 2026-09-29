@@ -518,6 +518,29 @@ const main = () => {
           return consume([createResult(ResultCode.Fail, data.action, err)]);
         }
       }
+      // 与 @alemonjs/onebot 对齐：MessageDirect.sendToUser / sendToChannel
+      case "message.send.user": {
+        try {
+          const UserId = data.payload.UserId;
+          const format = data.payload.params.format as DataEnums[];
+          const res = await sendPrivate(UserId, format);
+          return consume([createResult(ResultCode.Ok, data.action, res)]);
+        } catch (err) {
+          console.error("[SCBBS message.send.user] failed", err);
+          return consume([createResult(ResultCode.Fail, data.action, err)]);
+        }
+      }
+      case "message.send.channel": {
+        try {
+          const ChannelId = data.payload.ChannelId;
+          const format = data.payload.params.format as DataEnums[];
+          const res = await sendGroup(ChannelId, format);
+          return consume([createResult(ResultCode.Ok, data.action, res)]);
+        } catch (err) {
+          console.error("[SCBBS message.send.channel] failed", err);
+          return consume([createResult(ResultCode.Fail, data.action, err)]);
+        }
+      }
     }
   };
 
