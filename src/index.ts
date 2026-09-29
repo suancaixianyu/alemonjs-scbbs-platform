@@ -488,6 +488,9 @@ const main = () => {
     return sendGroupMessage(payload);
   };
 
+  /** Axios 响应用于 CBP 回传时去掉环形引用（req/res） */
+  const toActionData = (res: any) => res?.data ?? res;
+
   const onactions = async (data: any, consume: any) => {
     switch (data.action) {
       case "message.send": {
@@ -512,10 +515,16 @@ const main = () => {
             res = await sendPrivate(toUserId, format);
           }
 
-          return consume([createResult(ResultCode.Ok, data.action, res)]);
+          return consume([createResult(ResultCode.Ok, data.action, toActionData(res))]);
         } catch (err) {
           console.error("[SCBBS message.send] failed", err);
-          return consume([createResult(ResultCode.Fail, data.action, err)]);
+          return consume([
+            createResult(
+              ResultCode.Fail,
+              data.action,
+              err instanceof Error ? err.message : err,
+            ),
+          ]);
         }
       }
       // 与 @alemonjs/onebot 对齐：MessageDirect.sendToUser / sendToChannel
@@ -524,10 +533,16 @@ const main = () => {
           const UserId = data.payload.UserId;
           const format = data.payload.params.format as DataEnums[];
           const res = await sendPrivate(UserId, format);
-          return consume([createResult(ResultCode.Ok, data.action, res)]);
+          return consume([createResult(ResultCode.Ok, data.action, toActionData(res))]);
         } catch (err) {
           console.error("[SCBBS message.send.user] failed", err);
-          return consume([createResult(ResultCode.Fail, data.action, err)]);
+          return consume([
+            createResult(
+              ResultCode.Fail,
+              data.action,
+              err instanceof Error ? err.message : err,
+            ),
+          ]);
         }
       }
       case "message.send.channel": {
@@ -535,10 +550,16 @@ const main = () => {
           const ChannelId = data.payload.ChannelId;
           const format = data.payload.params.format as DataEnums[];
           const res = await sendGroup(ChannelId, format);
-          return consume([createResult(ResultCode.Ok, data.action, res)]);
+          return consume([createResult(ResultCode.Ok, data.action, toActionData(res))]);
         } catch (err) {
           console.error("[SCBBS message.send.channel] failed", err);
-          return consume([createResult(ResultCode.Fail, data.action, err)]);
+          return consume([
+            createResult(
+              ResultCode.Fail,
+              data.action,
+              err instanceof Error ? err.message : err,
+            ),
+          ]);
         }
       }
     }
