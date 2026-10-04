@@ -5,6 +5,7 @@ import fetch from "node-fetch";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import mime from "mime-types";
 import path from "path";
+import { createAudioContent, type AudioMetadata } from "./audio";
 
 export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 
@@ -76,6 +77,28 @@ export const sendGroupMessage = (data: {
 };
 
 export type AIChatScope = "private" | "group";
+
+export interface SendAudioMessageOptions extends AudioMetadata {
+  scope: AIChatScope;
+  targetId: number | string;
+  url: string;
+  text?: string;
+}
+
+/** 通过现有群聊/私聊消息接口发送音频链接，可附带说明文字。 */
+export const sendAudioMessage = async (options: SendAudioMessageOptions) => {
+  assertAIChatScope(options.scope);
+  const targetId = toRequiredId(options.targetId, "targetId");
+  if (!Number.isSafeInteger(targetId)) throw new Error("targetId 必须是有效的正整数");
+  const content: Content[] = [];
+  if (typeof options.text === "string" && options.text.trim()) {
+    content.push({ type: "text", data: { text: options.text.trim() } });
+  }
+  content.push(createAudioContent(options.url, options));
+  return options.scope === "group"
+    ? sendGroupMessage({ groupId: targetId, data: content })
+    : sendMessage({ toUserId: targetId, data: content });
+};
 
 export interface StartAIProgressMessageOptions {
   scope: AIChatScope;

@@ -17,14 +17,16 @@ import {
   getMessage,
   sendGroupMessage,
   sendMessage,
+  sendAudioMessage,
   startAIProgressMessage,
   updateAIProgressMessage,
 } from "./api/message";
-export { startAIProgressMessage, updateAIProgressMessage } from "./api/message";
+export { startAIProgressMessage, updateAIProgressMessage, sendAudioMessage } from "./api/message";
 export type {
   AIProgressMessageHandle,
   StartAIProgressMessageOptions,
   UpdateAIProgressMessageOptions,
+  SendAudioMessageOptions,
 } from "./api/message";
 import { botConfig } from "./api/request";
 
@@ -32,6 +34,10 @@ import { botConfig } from "./api/request";
 export const platform = "scbbs";
 
 export class API {
+  /** 群聊/私聊发送音频链接，返回可通过 CBP 传递的响应数据。 */
+  sendAudioMessage = async (options: import("./api/message").SendAudioMessageOptions) =>
+    (await sendAudioMessage(options)).data;
+
   /** 获取私聊消息 */
   getMessage = async (messageId: string) => {
     console.log("API getMessage", messageId);
@@ -604,10 +610,16 @@ const main = () => {
       apiInstance[key as keyof API] &&
       typeof apiInstance[key as keyof API] === "function"
     ) {
-      const res = await (
-        apiInstance[key as keyof API] as (...args: any[]) => any
-      )(...params);
-      return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+      try {
+        const res = await (
+          apiInstance[key as keyof API] as (...args: any[]) => any
+        )(...params);
+        return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+      } catch (err) {
+        return consume([
+          createResult(ResultCode.Fail, "请求失败", err instanceof Error ? err.message : err),
+        ]);
+      }
     }
 
     return consume([

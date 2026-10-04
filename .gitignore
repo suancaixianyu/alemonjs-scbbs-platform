@@ -2,3 +2,5 @@
 node_modules
 lib
 alemonjs-onebot*
+# 本地音频检查日志
+/.audio-*-check.log

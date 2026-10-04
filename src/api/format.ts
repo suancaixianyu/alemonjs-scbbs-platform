@@ -1,6 +1,7 @@
 import { DataEnums } from "alemonjs";
 import { Content } from "../types";
 import { uploadImageToR2 } from "./message";
+import { createAudioContent } from "./audio";
 
 export const formatMessageContent = async (
   content: DataEnums[],
@@ -63,13 +64,8 @@ export const formatMessageContent = async (
         };
       }
 
-      if (item.type === "Audio" || item.type === "Voice") {
-        return {
-          type: "audio",
-          data: {
-            url: (item as any).value || "",
-          },
-        };
+      if (["Audio", "Voice", "AudioURL"].includes(String(item.type))) {
+        return createAudioContent((item as any).value, (item as any).options);
       }
 
       if (item.type === "File" || item.type === "Attachment") {
