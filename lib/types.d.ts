@@ -51,6 +51,7 @@ export interface Content {
         replyId?: number;
         url?: string;
         fileId?: number;
+        mimeType?: string;
         name?: string;
         size?: number;
         text?: string;

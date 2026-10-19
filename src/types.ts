@@ -57,8 +57,9 @@ export interface Content {
     | "ai";
   data: {
     replyId?: number; // 仅回复类型需要
-    url?: string; // 仅图片、音频、视频类型需要
-    fileId?: number; // 仅 scfile 类型需要, 社区资源文件ID
+    url?: string; // 图片、文件、音频、视频的下载链接
+    fileId?: number; // 社区资源文件 ID，file/scfile 均可携带
+    mimeType?: string;
     name?: string; // 图片/文件名；at 段为被 @ 用户昵称
     size?: number; // 仅文件、音频、视频类型需要
     text?: string; // 文本 / 部分文件描述

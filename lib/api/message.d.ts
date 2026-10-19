@@ -1,5 +1,6 @@
 import { AIProgressStatus, AIProgressStep, Content } from "../types";
 import { type AudioMetadata } from "./audio";
+import { type FileSource, type FileMetadata } from "./file";
 export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 export declare const getOnlineStatus: (uid: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const sendMessage: (data: {
@@ -11,6 +12,13 @@ export declare const sendGroupMessage: (data: {
     data: Content[];
 }) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export type AIChatScope = "private" | "group";
+export interface SendFileMessageOptions extends FileMetadata {
+    scope: AIChatScope;
+    targetId: number | string;
+    source: FileSource;
+    text?: string;
+}
+export declare const sendFileMessage: (options: SendFileMessageOptions) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export interface SendAudioMessageOptions extends AudioMetadata {
     scope: AIChatScope;
     targetId: number | string;

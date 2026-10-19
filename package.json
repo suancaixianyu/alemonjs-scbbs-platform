@@ -1,6 +1,6 @@
 {
   "name": "@alemonjs/scbbs",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "scbbs",
   "author": "lemonade",
   "license": "MIT",
@@ -8,15 +8,16 @@
   "main": "lib/index.js",
   "scripts": {
     "build": "lvy build",
-    "test:audio": "node --experimental-test-module-mocks --test tests/audio.test.mjs"
+    "test:audio": "node --experimental-test-module-mocks --test tests/audio.test.mjs",
+    "test:file": "npm run build && node --experimental-test-module-mocks --test tests/file.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.975.0",
     "@aws-sdk/s3-request-presigner": "^3.975.0",
     "axios": "^1.13.2",
     "dayjs": "^1.11.13",
-    "lvyjs": "^0.3.0-alpha.2",
     "lodash": "^4.17.21",
+    "lvyjs": "^0.3.0-alpha.2",
     "mime-types": "^3.0.2",
     "node-fetch": "^3.3.2",
     "socket.io-client": "^4.8.3",
@@ -26,6 +27,7 @@
     "alemonjs": "^2.1.92"
   },
   "devDependencies": {
+    "@types/node": "^22.19.17",
     "alemonjs": "2.1.92"
   }
 }

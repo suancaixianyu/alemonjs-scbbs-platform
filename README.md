@@ -1,5 +1,38 @@
 # [https://alemonjs.com/](https://alemonjs.com/)
 
+## 文件收发
+
+群聊、私聊支持 `File` / `Attachment` 消息段及 `file.send.user` / `file.send.channel` action。
+HTTP(S) 链接原样发送；本地路径、Buffer、ArrayBuffer、`base64://` 和 Base64 data URI 经后端上传并登记。
+文件最大 50 MB，文件名、大小和 MIME 类型随消息传递。上传使用机器人登录态，存储 PUT 不携带机器人令牌。
+
+```ts
+import { Format, useMessage } from "alemonjs";
+import { sendFileMessage } from "@alemonjs/scbbs";
+
+const [message] = useMessage(event);
+await message.send({ format: Format.create().addAttachment("./report.xlsx", { filename: "报告.xlsx" }) });
+
+await sendFileMessage({
+  scope: "private", targetId: userId,
+  source: Buffer.from("文件正文", "utf8"), name: "结果.txt", text: "处理结果",
+});
+```
+
+平台 API 同名方法 `sendFileMessage(options)` 返回可序列化的后端响应；`getFile(fileId)` 通过
+`GET /upload/info?id=...` 获取社区文件的真实下载 URL 和元数据，遵守后端审核限制。
+接收 `file` / `scfile` 时统一映射为 `MessageMedia` 的 `Type: "file"`，纯附件消息也会上报。
+
+主工程的文件消息功能默认开启（`/设置文件` 查看，`/设置文件 开启` 恢复），主 AI 会收到附件信息、缓存文件并通过 `ReadChatFile` 查看。
+支持文本/代码、图片、ZIP/TAR/tar.gz、PDF 文字、DOCX 正文和 XLSX 工作表；旧 DOC/XLS 请另存为新格式，
+扫描 PDF 请发送页面图片。文档只提取静态内容，不执行宏、公式或脚本。
+主 AI 的 `SendChatFile` 可发送链接、当前会话工作目录内文件、文字生成的文件，或当前会话已收到的附件；
+发送目标固定为当前会话。文件消息开关和工具开关沿用主工程原有设置。
+
+更新后分别在 `scbbs/` 与 `alemonjs/` 安装依赖、构建，并重启运行中的适配器及主工程。
+文档解析要求 Node.js 20.16+（20.x）或 22.3+；PDF 最多提取前 200 页，文档最多提取 200 万字符，
+首次消息注入前 8000 字符，剩余内容通过 `ReadChatFile` 的 offset/maxChars 分页读取。
+
 ## 语音发送
 
 群聊和私聊都支持 `Audio(url)`，音频链接需为客户端可访问的 HTTP(S) 地址。例如 AI 语音工具生成的 MP3 链接：

@@ -1,4 +1,4 @@
-import { botConfig, apiClient as request } from "./request";
+import { apiClient as request } from "./request";
 import { AIProgressStatus, AIProgressStep, Content } from "../types";
 import fs from "fs/promises";
 import fetch from "node-fetch";
@@ -6,6 +6,7 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import mime from "mime-types";
 import path from "path";
 import { createAudioContent, type AudioMetadata } from "./audio";
+import { createFileContent, unwrapFileResponse, type FileSource, type FileMetadata } from "./file";
 
 export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
 
@@ -77,6 +78,27 @@ export const sendGroupMessage = (data: {
 };
 
 export type AIChatScope = "private" | "group";
+
+export interface SendFileMessageOptions extends FileMetadata {
+  scope: AIChatScope;
+  targetId: number | string;
+  source: FileSource;
+  text?: string;
+}
+
+export const sendFileMessage = async (options: SendFileMessageOptions) => {
+  assertAIChatScope(options.scope);
+  const targetId = toRequiredId(options.targetId, "targetId");
+  if (!Number.isSafeInteger(targetId)) throw new Error("targetId 必须是有效的正整数");
+  const content: Content[] = [];
+  if (options.text?.trim()) content.push({ type: "text", data: { text: options.text.trim() } });
+  content.push(await createFileContent(options.source, options));
+  const response = options.scope === "group"
+    ? await sendGroupMessage({ groupId: targetId, data: content })
+    : await sendMessage({ toUserId: targetId, data: content });
+  unwrapFileResponse(response);
+  return response;
+};
 
 export interface SendAudioMessageOptions extends AudioMetadata {
   scope: AIChatScope;

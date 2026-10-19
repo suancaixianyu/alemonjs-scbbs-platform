@@ -18,22 +18,30 @@ import {
   sendGroupMessage,
   sendMessage,
   sendAudioMessage,
+  sendFileMessage,
   startAIProgressMessage,
   updateAIProgressMessage,
 } from "./api/message";
-export { startAIProgressMessage, updateAIProgressMessage, sendAudioMessage } from "./api/message";
+export { startAIProgressMessage, updateAIProgressMessage, sendAudioMessage, sendFileMessage } from "./api/message";
+export { getFile, createFileContent } from "./api/file";
+export type { FileSource, FileMetadata } from "./api/file";
 export type {
   AIProgressMessageHandle,
   StartAIProgressMessageOptions,
   UpdateAIProgressMessageOptions,
   SendAudioMessageOptions,
+  SendFileMessageOptions,
 } from "./api/message";
 import { botConfig } from "./api/request";
+import { getFile, unwrapFileResponse } from "./api/file";
 
 // 平台名称
 export const platform = "scbbs";
 
 export class API {
+  sendFileMessage = async (options: import("./api/message").SendFileMessageOptions) =>
+    (await sendFileMessage(options)).data;
+  getFile = getFile;
   /** 群聊/私聊发送音频链接，返回可通过 CBP 传递的响应数据。 */
   sendAudioMessage = async (options: import("./api/message").SendAudioMessageOptions) =>
     (await sendAudioMessage(options)).data;
@@ -119,7 +127,7 @@ type MediaItem = {
 };
 
 /** 从 content 段提取媒体 */
-const extractMessageMedia = (
+export const extractMessageMedia = (
   content: Content[] | string | undefined,
 ): MediaItem[] => {
   if (!isContentArray(content)) return [];
@@ -132,6 +140,7 @@ const extractMessageMedia = (
         Url: item.data?.url,
         FileName: item.data?.name,
         FileSize: item.data?.size,
+        MimeType: item.data?.mimeType || item.data?.mime_type,
       });
     } else if (item.type === "audio") {
       media.push({
@@ -152,9 +161,10 @@ const extractMessageMedia = (
         Type: "file",
         Url: item.data?.url,
         FileId:
-          item.data?.fileId != null ? String(item.data.fileId) : undefined,
-        FileName: item.data?.name,
-        FileSize: item.data?.size,
+          (item.data?.fileId ?? item.data?.file_id) != null ? String(item.data.fileId ?? item.data.file_id) : undefined,
+        FileName: item.data?.name || item.data?.filename || item.data?.file_name,
+        FileSize: item.data?.size ?? item.data?.file_size,
+        MimeType: item.data?.mimeType || item.data?.mime_type,
       });
     }
   }
@@ -247,9 +257,8 @@ const main = () => {
   // 平台配置
   const config = getBotConfig();
   const value = getConfigValue() || {};
-  const master_id: string[] = (config.master_id || value.master_id || []).map(
-    String,
-  );
+  const configuredMasters = config.master_id || value.master_id || [];
+  const master_id: string[] = Array.isArray(configuredMasters) ? configuredMasters.map(String) : [];
   // 配置 uid；登录后若不一致会以登录 uid 为准
   const configBotId = String(config.uid || "");
 
@@ -479,7 +488,9 @@ const main = () => {
       ),
     };
     console.log("[SCBBS sendPrivate]", payload);
-    return sendMessage(payload);
+    const response = await sendMessage(payload);
+    unwrapFileResponse(response);
+    return response;
   };
 
   const sendGroup = async (groupId: string | number, format: DataEnums[]) => {
@@ -491,7 +502,9 @@ const main = () => {
       ),
     };
     console.log("[SCBBS sendGroup]", payload);
-    return sendGroupMessage(payload);
+    const response = await sendGroupMessage(payload);
+    unwrapFileResponse(response);
+    return response;
   };
 
   /** Axios 响应用于 CBP 回传时去掉环形引用（req/res） */
@@ -499,6 +512,20 @@ const main = () => {
 
   const onactions = async (data: any, consume: any) => {
     switch (data.action) {
+      case "file.send.user":
+      case "file.send.channel": {
+        try {
+          const group = data.action === "file.send.channel";
+          const response = await sendFileMessage({
+            scope: group ? "group" : "private",
+            targetId: group ? data.payload.ChannelId : data.payload.UserId,
+            source: data.payload.params.file, name: data.payload.params.name,
+          });
+          return consume([createResult(ResultCode.Ok, data.action, toActionData(response))]);
+        } catch (error) {
+          return consume([createResult(ResultCode.Fail, data.action, error instanceof Error ? error.message : String(error))]);
+        }
+      }
       case "message.send": {
         const event = data.payload.event;
         const format = data.payload.params.format as DataEnums[];
@@ -583,7 +610,7 @@ const main = () => {
       try {
         const [channelId, format] = params;
         const res = await sendGroup(channelId, format as DataEnums[]);
-        return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+        return consume([createResult(ResultCode.Ok, "请求完成", toActionData(res))]);
       } catch (err) {
         return consume([createResult(ResultCode.Fail, "请求失败", err)]);
       }
@@ -593,7 +620,7 @@ const main = () => {
       try {
         const [userId, format] = params;
         const res = await sendPrivate(userId, format as DataEnums[]);
-        return consume([createResult(ResultCode.Ok, "请求完成", res)]);
+        return consume([createResult(ResultCode.Ok, "请求完成", toActionData(res))]);
       } catch (err) {
         return consume([createResult(ResultCode.Fail, "请求失败", err)]);
       }

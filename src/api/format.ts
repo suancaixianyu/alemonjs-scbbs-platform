@@ -2,12 +2,14 @@ import { DataEnums } from "alemonjs";
 import { Content } from "../types";
 import { uploadImageToR2 } from "./message";
 import { createAudioContent } from "./audio";
+import { createFileContent } from "./file";
 
 export const formatMessageContent = async (
   content: DataEnums[],
 ): Promise<(Content | null)[]> => {
   const formattedContent = await Promise.all(
     content.map(async (item): Promise<Content | null> => {
+      const type = String(item.type);
       console.log("[scbbs]消息类型", item.type);
 
       if (item.type === "Text") {
@@ -20,7 +22,7 @@ export const formatMessageContent = async (
       }
 
       // 群聊 @ 用户：后端格式 { type: "at", data: { qq, name } }
-      if (item.type === "Mention" || item.type === "At") {
+      if (type === "Mention" || type === "At") {
         const targetId = (item as any).value ?? (item as any).options?.userId;
         if (targetId == null || targetId === "") return null;
         const qq = String(targetId);
@@ -55,7 +57,7 @@ export const formatMessageContent = async (
         }
       }
 
-      if (item.type === "Video" || item.type === "VideoURL") {
+      if (type === "Video" || type === "VideoURL") {
         return {
           type: "video",
           data: {
@@ -68,14 +70,8 @@ export const formatMessageContent = async (
         return createAudioContent((item as any).value, (item as any).options);
       }
 
-      if (item.type === "File" || item.type === "Attachment") {
-        return {
-          type: "file",
-          data: {
-            url: (item as any).value || "",
-            name: (item as any).options?.name,
-          },
-        };
+      if (type === "File" || type === "Attachment") {
+        return createFileContent((item as any).value, (item as any).options);
       }
 
       return null;
