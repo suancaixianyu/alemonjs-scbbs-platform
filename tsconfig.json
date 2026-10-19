@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "strict": false,
-    "rootDir": "src"
-  },
-  "include": ["src/**/*", "scbbs"],
-  "extends": "lvyjs/tsconfig.json"
-}
