@@ -383,31 +383,28 @@ export const uploadImageToR2 = async (
   let contentType = "image/png";
   const R2_CONFIG = {
     accessKeyId:
-      process.env.SCBBS_R2_ACCESS_KEY_ID || "f8f0d360d3156a1667c527c5ea4b18d7",
+      process.env.CF_IMAGE_S3_ACCESS_KEY || "",
     secretAccessKey:
-      process.env.SCBBS_R2_SECRET_ACCESS_KEY ||
-      "365f44cf6079054ad99923dd32966d0aba4e4d2d24726cadcd0102a7c2e7bc08",
-    bucket: process.env.SCBBS_R2_BUCKET || "images",
+      process.env.CF_IMAGE_S3_SECRET_KEY || "",
+    bucket: process.env.CF_IMAGE_S3_BUCKET_NAME || "images",
     publicDomain:
-      process.env.SCBBS_R2_PUBLIC_DOMAIN || "https://r2img.ccxk.top",
+      process.env.CF_IMAGE_S3_ACCESS_PATH || "https://r2img.ccxk.top",
     endpoint:
-      process.env.SCBBS_R2_ENDPOINT ||
+      process.env.CF_IMAGE_S3_ENDPOINT ||
       "https://b24a196dc2ee578845bb555d53812508.r2.cloudflarestorage.com",
   };
 
   if (
     !R2_CONFIG.accessKeyId ||
-    !R2_CONFIG.secretAccessKey ||
-    !R2_CONFIG.publicDomain ||
-    !R2_CONFIG.endpoint
+    !R2_CONFIG.secretAccessKey
   ) {
     throw new Error(
-      "SCBBS R2 上传配置缺失，请配置 SCBBS_R2_ACCESS_KEY_ID、SCBBS_R2_SECRET_ACCESS_KEY、SCBBS_R2_PUBLIC_DOMAIN、SCBBS_R2_ENDPOINT",
+      "SCBBS R2 上传配置缺失，请设置 CF_IMAGE_S3_ACCESS_KEY 和 CF_IMAGE_S3_SECRET_KEY",
     );
   }
 
   const s3Client = new S3Client({
-    region: "auto", // R2 固定用 auto
+    region: process.env.CF_IMAGE_S3_REGION || "auto",
     endpoint: R2_CONFIG.endpoint,
     credentials: {
       accessKeyId: R2_CONFIG.accessKeyId,
