@@ -386,9 +386,9 @@ export const uploadImageToR2 = async (
       process.env.CF_IMAGE_S3_ACCESS_KEY || "",
     secretAccessKey:
       process.env.CF_IMAGE_S3_SECRET_KEY || "",
-    bucket: process.env.CF_IMAGE_S3_BUCKET_NAME || "images",
+    bucket: process.env.CF_IMAGE_S3_BUCKET_NAME || "schub",
     publicDomain:
-      process.env.CF_IMAGE_S3_ACCESS_PATH || "https://r2img.ccxk.top",
+      process.env.CF_IMAGE_S3_ACCESS_PATH || "https://r2.ccxk.top",
     endpoint:
       process.env.CF_IMAGE_S3_ENDPOINT ||
       "https://b24a196dc2ee578845bb555d53812508.r2.cloudflarestorage.com",
