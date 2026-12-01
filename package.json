@@ -1,13 +1,12 @@
 {
   "name": "@alemonjs/scbbs",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "scbbs",
   "author": "lemonade",
   "license": "MIT",
   "type": "module",
   "main": "lib/index.js",
   "scripts": {
-    "build": "lvy build",
     "test:audio": "node --experimental-test-module-mocks --test tests/audio.test.mjs",
     "test:file": "npm run build && node --experimental-test-module-mocks --test tests/file.test.mjs"
   },
@@ -26,8 +25,5 @@
   "peerDependencies": {
     "alemonjs": "^2.1.92"
   },
-  "devDependencies": {
-    "@types/node": "^22.19.17",
-    "alemonjs": "2.1.92"
-  }
+  "gitHead": "7ce2538b85f1a1370ec149f31717989c5ba5671f"
 }

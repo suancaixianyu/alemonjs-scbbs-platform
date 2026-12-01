@@ -62,6 +62,19 @@ await sendAudioMessage({
 私聊调用 `POST /chat/message/send`，群聊调用 `POST /chat/group/message/send`，沿用当前登录令牌。请求中音频段为 `{ type: "audio", data: { url } }`。
 音频链接原样发送，不重复上传；不支持本地路径和 Base64。无效链接会返回发送失败，避免发送空音频消息。
 
+## 图片上传（Cloudflare R2）
+
+在运行适配器的进程环境中设置 R2 凭据；存储桶和访问地址可用以下变量配置：
+
+```env
+CF_IMAGE_S3_ACCESS_KEY=your-access-key
+CF_IMAGE_S3_SECRET_KEY=your-secret-key
+CF_IMAGE_S3_BUCKET_NAME=images
+CF_IMAGE_S3_REGION=auto
+CF_IMAGE_S3_ENDPOINT=https://b24a196dc2ee578845bb555d53812508.r2.cloudflarestorage.com
+CF_IMAGE_S3_ACCESS_PATH=https://r2img.ccxk.top
+```
+
 ## AI 消息进度更新
 
 适配器导出 `startAIProgressMessage` 和 `updateAIProgressMessage`，也可通过平台 API 使用同名方法。
