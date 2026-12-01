@@ -69,10 +69,10 @@ await sendAudioMessage({
 ```env
 CF_IMAGE_S3_ACCESS_KEY=your-access-key
 CF_IMAGE_S3_SECRET_KEY=your-secret-key
-CF_IMAGE_S3_BUCKET_NAME=images
+CF_IMAGE_S3_BUCKET_NAME=schub
 CF_IMAGE_S3_REGION=auto
 CF_IMAGE_S3_ENDPOINT=https://b24a196dc2ee578845bb555d53812508.r2.cloudflarestorage.com
-CF_IMAGE_S3_ACCESS_PATH=https://r2img.ccxk.top
+CF_IMAGE_S3_ACCESS_PATH=https://r2.ccxk.top
 ```
 
 ## AI 消息进度更新
