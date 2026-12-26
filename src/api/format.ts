@@ -1,8 +1,7 @@
 import { DataEnums } from "alemonjs";
 import { Content } from "../types";
-import { uploadImageToR2 } from "./message";
 import { createAudioContent } from "./audio";
-import { createFileContent } from "./file";
+import { createFileContent, uploadImage } from "./file";
 
 export const formatMessageContent = async (
   content: DataEnums[],
@@ -43,31 +42,7 @@ export const formatMessageContent = async (
         item.type === "ImageFile" ||
         item.type === "ImageURL"
       ) {
-        const source = String((item as any).value || "").trim();
-        if (!source) return null;
-
-        try {
-          const response = await uploadImageToR2(source);
-          if (typeof response === "string" && response.trim()) {
-            return {
-              type: "image",
-              data: { url: response },
-            };
-          }
-        } catch (error: any) {
-          console.error("上传图片文件失败:", error?.message || error);
-        }
-
-        // 图片服务拒绝或无法抓取远程源时，仍将原始链接交给 SCBBS 客户端显示。
-        if (/^https?:\/\//i.test(source)) {
-          console.warn("图片转存失败，改为直接发送原始图片链接");
-          return {
-            type: "image",
-            data: { url: source },
-          };
-        }
-
-        return null;
+        return { type: "image", data: { url: await uploadImage(item.value) } };
       }
 
       if (type === "Video" || type === "VideoURL") {

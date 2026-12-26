@@ -1,7 +1,7 @@
 import { AIProgressStatus, AIProgressStep, Content } from "../types";
 import { type AudioMetadata } from "./audio";
 import { type FileSource, type FileMetadata } from "./file";
-export type ImageUploadSource = string | Buffer | ArrayBuffer | NodeJS.ArrayBufferView;
+export type ImageUploadSource = FileSource;
 export declare const getOnlineStatus: (uid: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const sendMessage: (data: {
     toUserId: number;
@@ -68,4 +68,3 @@ export declare const getGroupMessage: (messageId: string | number) => Promise<im
 export declare const markGroupRead: (groupId: number | string) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const recallMessage: (messageId: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export declare const recallGroupMessage: (messageId: number) => Promise<import("axios").AxiosResponse<any, any, {}>>;
-export declare const uploadImageToR2: (source: ImageUploadSource, key?: string) => Promise<string>;

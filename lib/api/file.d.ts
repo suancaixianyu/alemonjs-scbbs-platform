@@ -16,3 +16,4 @@ export declare const getFile: (fileId: string | number) => Promise<{
     mime_type: any;
 }>;
 export declare const createFileContent: (source: FileSource, metadata?: FileMetadata) => Promise<Content>;
+export declare const uploadImage: (source: FileSource) => Promise<string>;

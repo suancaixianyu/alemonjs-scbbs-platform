@@ -58,6 +58,82 @@ export const createFileContent = async (source: FileSource, metadata: FileMetada
       ...(metadata.size !== undefined ? { size: metadata.size } : {}),
       ...(metadata.mimeType ? { mimeType: metadata.mimeType } : {}) } };
   }
+  return { type: "file", data: await uploadMedia(source, metadata, 7) };
+};
+
+const getImageContentTypeFromBuffer = (buffer: Buffer): string => {
+  if (
+    buffer.length >= 8 &&
+    buffer
+      .subarray(0, 8)
+      .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) {
+    return "image/png";
+  }
+
+  if (
+    buffer.length >= 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return "image/jpeg";
+  }
+
+  if (
+    buffer.length >= 12 &&
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return "image/webp";
+  }
+
+  if (buffer.length >= 6) {
+    const header = buffer.toString("ascii", 0, 6);
+    if (header === "GIF87a" || header === "GIF89a") {
+      return "image/gif";
+    }
+  }
+
+  if (buffer.toString("ascii", 0, 2) === "BM") return "image/bmp";
+  throw new Error("无法识别图片格式");
+};
+
+export const uploadImage = async (source: FileSource): Promise<string> => {
+  if (typeof source === "string") {
+    source = source.trim();
+    if (/^https?:\/\//i.test(source)) return httpUrl(source);
+    // 兼容无前缀的图片 Base64，避免将 JPEG 的 /9j/ 当作绝对路径。
+    if (/^(?:iVBORw0KGgo|\/9j\/|R0lGOD|UklGR|Qk)[A-Za-z0-9+/\s]*={0,2}$/.test(source)) {
+      source = "base64://" + source;
+    }
+  }
+  return (await uploadMedia(source, {}, 6)).url;
+};
+
+// /upload/info 对待审核和拒绝都返回 403，个人列表能区分两者。
+const waitForApproval = async (id: number, name: string, type: number) => {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error("待审核文件缺少有效 ID");
+  const deadline = Date.now() + 30000;
+  for (let delay = 500; Date.now() + delay < deadline; delay = Math.min(delay * 2, 3000)) {
+    await new Promise(resolve => setTimeout(resolve, delay));
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const result = unwrapFileResponse(await request.get("/upload/list", {
+      params: { name, types: String(type), page: 1, limit: 50 },
+      timeout: Math.min(remaining, 5000),
+    }));
+    if (!Array.isArray(result?.list)) throw new Error("文件审核查询返回异常");
+    const record = result.list.find((item: { id: number }) => Number(item?.id) === id);
+    if (!record || Number(record.status) === 5) continue;
+    if ([1, 3].includes(Number(record.status))) return;
+    throw new Error("文件未通过审核，无法发送");
+  }
+  throw new Error("等待文件审核超时，消息未发送");
+};
+
+const uploadMedia = async (source: FileSource, metadata: FileMetadata, type: 6 | 7) => {
+  const requestedName = metadata.name || metadata.filename;
   let buffer: Buffer;
   let inferredName = "file.bin";
   let contentType = metadata.mimeType;
@@ -84,10 +160,14 @@ export const createFileContent = async (source: FileSource, metadata: FileMetada
     inferredName = path.basename(localPath);
   } else throw new Error("文件来源不能为空");
   checkSize(buffer.length);
+  if (type === 6) {
+    contentType = getImageContentTypeFromBuffer(buffer);
+    if (mime.lookup(inferredName) !== contentType) inferredName = "image." + mime.extension(contentType);
+  }
   const name = safeName(requestedName || inferredName);
   contentType ||= String(mime.lookup(name) || "application/octet-stream");
   const token = unwrapFileResponse(await request.post("/s3/upload_token", {
-    filename: `${randomUUID()}-${name}`, contentType, type: 0, size: buffer.length,
+    filename: `${randomUUID()}-${name}`, contentType, type, size: buffer.length,
   }, { timeout: 30000 }));
   if (!token?.putUrl || !token?.accessPath) throw new Error("上传接口未返回有效凭证");
   // 使用独立 axios 请求，禁止把机器人的 Bearer 令牌发送到对象存储。
@@ -95,10 +175,14 @@ export const createFileContent = async (source: FileSource, metadata: FileMetada
     headers: { "Content-Type": contentType }, timeout: 60000, maxBodyLength: MAX_FILE_SIZE, maxRedirects: 0,
   });
   const file = unwrapFileResponse(await request.post("/upload", {
-    path: httpUrl(token.accessPath), type: 7, filename: name, size: buffer.length, mimeType: contentType,
+    path: httpUrl(token.accessPath), type, filename: name, size: buffer.length, mimeType: contentType,
   }, { timeout: 60000 }));
   if (!file?.url) throw new Error("文件登记失败：缺少下载地址");
-  if ([2, 5].includes(Number(file.status))) throw new Error("文件尚未通过审核，暂不能发送");
-  return { type: "file", data: { url: httpUrl(new URL(file.url, botConfig.serverUrl).href),
-    name, size: buffer.length, mimeType: contentType, ...(file.id != null ? { fileId: file.id } : {}) } };
+  if (Number(file.status) === 5) {
+    await waitForApproval(Number(file.id), file.filename || name, type);
+  } else if (![1, 3].includes(Number(file.status))) {
+    throw new Error("文件未通过审核，无法发送");
+  }
+  return { url: httpUrl(new URL(file.url, botConfig.serverUrl).href),
+    name, size: buffer.length, mimeType: contentType, ...(file.id != null ? { fileId: file.id } : {}) };
 };

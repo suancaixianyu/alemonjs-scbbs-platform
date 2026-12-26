@@ -11,6 +11,7 @@ const handlers = {};
 const events = [];
 let actions, apis, origin;
 let failure = "";
+let audit = [];
 const bytes = Buffer.from("文件正文\nhello");
 const server = createServer(async (req, res) => {
   const chunks = [];
@@ -23,7 +24,10 @@ const server = createServer(async (req, res) => {
   let data;
   if (req.url === "/s3/upload_token") data = { putUrl: `${origin}/object`, accessPath: `${origin}/files/test.txt` };
   else if (req.url === "/object") return res.end();
-  else if (req.url === "/upload") data = { id: 77, status: 1, url: `${origin}/files/test.txt` };
+  else if (req.url === "/upload") data = { id: 77, status: audit.length ? 5 : 1, url: `${origin}/files/test.txt` };
+  else if (req.url.startsWith("/upload/list?")) {
+    data = { list: [{ id: 78, status: 1 }, { id: 77, status: audit.shift() }] };
+  }
   else if (req.url.startsWith("/upload/info")) data = { url: `${origin}/files/test.txt`, filename: "附件.txt", size: bytes.length, mimeType: "text/plain" };
   else data = { id: 123, content: body.data };
   res.end(JSON.stringify({ code: 200, data, msg: "操作成功" }));
@@ -138,4 +142,69 @@ test("非法输入、超限文件和业务失败拒绝发送", async () => {
   try { await assert.rejects(createFileContent(bytes, { name: "a.txt" }), /失败/); } finally { failure = ""; }
   failure = "/chat/message/send";
   try { await assert.rejects(sendFileMessage({ scope: "private", targetId: 12, source: `${origin}/a.txt` }), /失败/); } finally { failure = ""; }
+});
+
+test("图片使用社区签名和登记接口，原生消息保留图片字节", async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB", "base64");
+  const local = path.join(directory, "示例.png");
+  await fs.writeFile(local, png);
+  for (const value of [local, png, new Uint8Array(png), png.toString("base64"),
+    "base64://" + png.toString("base64"), "data:image/png;base64," + png.toString("base64")]) {
+    const result = await formatMessageContent([{ type: value === local ? "ImageFile" : "Image", value }]);
+    assert.deepEqual(result, [{ type: "image", data: { url: origin + "/files/test.txt" } }]);
+    const [token, put, register] = requests.slice(-3);
+    assert.equal(token.body.type, 6);
+    assert.equal(token.body.contentType, "image/png");
+    assert.equal(token.auth, "Bearer test-token");
+    assert.equal(put.auth, undefined);
+    assert.deepEqual(put.body, png);
+    assert.equal(register.body.type, 6);
+    assert.equal(register.body.mimeType, "image/png");
+    assert.equal(register.auth, "Bearer test-token");
+  }
+  failure = "/upload";
+  try {
+    await assert.rejects(formatMessageContent([{ type: "Image", value: png }]), /接口返回失败/);
+  } finally { failure = ""; }
+});
+
+test("群聊和私聊直发图片链接，不请求上传接口", async () => {
+  const url = "https://example.org/test.png?signature=x%2Fy";
+  for (const scope of ["user", "channel"]) {
+    const before = requests.length;
+    const [result] = await invoke(actions, { action: "message.send." + scope,
+      payload: { UserId: 12, ChannelId: 13, params: { format: [{ type: "ImageURL", value: url }] } } });
+    assert.equal(result.code, 200);
+    assert.equal(requests.length, before + 1);
+    assert.equal(requests.at(-1).path, scope === "channel" ? "/chat/group/message/send" : "/chat/message/send");
+    assert.deepEqual(requests.at(-1).body.data, [{ type: "image", data: { url } }]);
+  }
+});
+
+test("待审图片只上传一次，按 ID 等待通过后才发群消息", async () => {
+  audit = [5, 1];
+  const before = requests.length;
+  const [result] = await invoke(actions, { action: "message.send.channel",
+    payload: { ChannelId: 13, params: { format: [{ type: "Image", value: "base64://iVBORw0KGgo=" }] } } });
+  assert.equal(result.code, 200);
+  const calls = requests.slice(before);
+  assert.deepEqual(calls.map(r => r.path.split("?")[0]), [
+    "/s3/upload_token", "/object", "/upload", "/upload/list", "/upload/list", "/chat/group/message/send",
+  ]);
+  assert.equal(calls[3].auth, "Bearer test-token");
+  assert.equal(calls.at(-1).body.data[0].data.url, origin + "/files/test.txt");
+});
+
+test("审核拒绝后停止发送", async () => {
+  audit = [2];
+  await assert.rejects(sendFileMessage({ scope: "private", targetId: 12, source: bytes, name: "测试.txt" }), /未通过审核/);
+  assert.match(requests.at(-1).path, /^\/upload\/list/);
+});
+
+test("审核超时后停止发送", async t => {
+  audit = [5];
+  const now = Date.now();
+  t.mock.method(Date, "now", () => audit.length ? now : now + 31000);
+  await assert.rejects(createFileContent(bytes), /审核超时/);
+  assert.match(requests.at(-1).path, /^\/upload\/list/);
 });
