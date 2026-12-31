@@ -208,3 +208,29 @@ test("审核超时后停止发送", async t => {
   await assert.rejects(createFileContent(bytes), /审核超时/);
   assert.match(requests.at(-1).path, /^\/upload\/list/);
 });
+
+test("卡片 API 按 App 协议向群聊和私聊发送单段消息", async () => {
+  for (const scope of ["private", "group"]) {
+    for (const [card, expected] of [
+      [{ kind: "post", postId: "5", title: "资源", postType: 2 }, { type: "post", data: {
+        postId: 5, title: "资源", postType: 2, summary: "", authorId: 0, authorName: "", plateName: "" } }],
+      [{ kind: "profile", userId: 6, nickname: "小鱼" }, { type: "profile", data: {
+        userId: 6, nickname: "小鱼", avatar: "", signature: "" } }],
+      [{ kind: "music", platform: "netease", songId: "123", title: "A", artist: "B" },
+        { type: "text", data: { text: "[音乐] A - B\nhttps://music.163.com/song?id=123" } }],
+      [{ kind: "music", platform: "bilibili", songId: "BV123", title: "A", cover: "//i.hdslb.com/a.jpg" },
+        { type: "text", data: { text: "[音乐] A - \nhttps://www.bilibili.com/video/BV123\nhttps://i.hdslb.com/a.jpg" } }],
+    ]) {
+      const result = await invoke(apis, { payload: { key: "sendCardMessage", params: [{ scope, targetId: 12, ...card }] } });
+      assert.equal(result[0].code, 200);
+      assert.equal(requests.at(-1).path, scope === "group" ? "/chat/group/message/send" : "/chat/message/send");
+      assert.deepEqual(requests.at(-1).body, { [scope === "group" ? "groupId" : "toUserId"]: 12, data: [expected] });
+    }
+  }
+  const { sendCardMessage } = await import("../lib/api/message.js");
+  const count = requests.length;
+  for (const card of [{ kind: "post", postId: -1 }, { kind: "profile" }, { kind: "music", title: "A", platform: "netease", songId: "BV1" }]) {
+    await assert.rejects(sendCardMessage({ scope: "private", targetId: 12, ...card }));
+  }
+  assert.equal(requests.length, count);
+});

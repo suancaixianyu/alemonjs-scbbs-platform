@@ -46,7 +46,7 @@ export interface GroupMessageContent {
     [key: string]: any;
 }
 export interface Content {
-    type: "image" | "file" | "audio" | "video" | "text" | "reply" | "scfile" | "at" | "ai";
+    type: "image" | "file" | "audio" | "video" | "text" | "post" | "profile" | "reply" | "scfile" | "at" | "ai";
     data: {
         replyId?: number;
         url?: string;

@@ -18,11 +18,12 @@ import {
   sendGroupMessage,
   sendMessage,
   sendAudioMessage,
+  sendCardMessage,
   sendFileMessage,
   startAIProgressMessage,
   updateAIProgressMessage,
 } from "./api/message";
-export { startAIProgressMessage, updateAIProgressMessage, sendAudioMessage, sendFileMessage } from "./api/message";
+export { sendCardMessage, startAIProgressMessage, updateAIProgressMessage, sendAudioMessage, sendFileMessage } from "./api/message";
 export { getFile, createFileContent } from "./api/file";
 export type { FileSource, FileMetadata } from "./api/file";
 export type {
@@ -30,6 +31,7 @@ export type {
   StartAIProgressMessageOptions,
   UpdateAIProgressMessageOptions,
   SendAudioMessageOptions,
+  SendCardMessageOptions,
   SendFileMessageOptions,
 } from "./api/message";
 import { botConfig } from "./api/request";
@@ -39,6 +41,8 @@ import { getFile, unwrapFileResponse } from "./api/file";
 export const platform = "scbbs";
 
 export class API {
+  sendCardMessage = async (options: import("./api/message").SendCardMessageOptions) =>
+    (await sendCardMessage(options)).data;
   sendFileMessage = async (options: import("./api/message").SendFileMessageOptions) =>
     (await sendFileMessage(options)).data;
   getFile = getFile;

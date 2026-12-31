@@ -1,10 +1,11 @@
 import { Content } from "./types";
-export { startAIProgressMessage, updateAIProgressMessage, sendAudioMessage, sendFileMessage } from "./api/message";
+export { sendCardMessage, startAIProgressMessage, updateAIProgressMessage, sendAudioMessage, sendFileMessage } from "./api/message";
 export { getFile, createFileContent } from "./api/file";
 export type { FileSource, FileMetadata } from "./api/file";
-export type { AIProgressMessageHandle, StartAIProgressMessageOptions, UpdateAIProgressMessageOptions, SendAudioMessageOptions, SendFileMessageOptions, } from "./api/message";
+export type { AIProgressMessageHandle, StartAIProgressMessageOptions, UpdateAIProgressMessageOptions, SendAudioMessageOptions, SendCardMessageOptions, SendFileMessageOptions, } from "./api/message";
 export declare const platform = "scbbs";
 export declare class API {
+    sendCardMessage: (options: import("./api/message").SendCardMessageOptions) => Promise<any>;
     sendFileMessage: (options: import("./api/message").SendFileMessageOptions) => Promise<any>;
     getFile: (fileId: string | number) => Promise<{
         url: string;

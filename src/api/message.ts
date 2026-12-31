@@ -27,6 +27,70 @@ export const sendGroupMessage = (data: {
 
 export type AIChatScope = "private" | "group";
 
+export type SendCardMessageOptions = {
+  scope: AIChatScope;
+  targetId: number | string;
+} & (
+  | { kind: "post"; postId: number | string; title?: string; summary?: string;
+      authorName?: string; authorId?: number; postType?: number; plateName?: string }
+  | { kind: "profile"; userId: number | string; nickname?: string; avatar?: string; signature?: string }
+  | { kind: "music"; platform: "netease" | "bilibili"; songId: string; title: string; artist?: string; cover?: string }
+);
+
+function cardId(value: unknown, field: string) {
+  if (!["string", "number"].includes(typeof value) || !/^\d+$/.test(String(value)) ||
+      !Number.isSafeInteger(Number(value)) || Number(value) <= 0) {
+    throw new Error(field + " 必须是正整数");
+  }
+  return Number(value);
+}
+
+function cardContent(card: SendCardMessageOptions): Content {
+  const line = (value?: string) => (value ?? "").replace(/[\r\n]+/g, " ").trim();
+  switch (card.kind) {
+    case "post": {
+      const summary = line(card.summary);
+      return { type: "post", data: {
+        postId: cardId(card.postId, "postId"), title: line(card.title) || "帖子",
+        summary: summary.length > 120 ? summary.slice(0, 120) + "…" : summary,
+        authorName: line(card.authorName), authorId: card.authorId ?? 0,
+        postType: card.postType ?? 1, plateName: line(card.plateName),
+      } };
+    }
+    case "profile":
+      return { type: "profile", data: {
+        userId: cardId(card.userId, "userId"), nickname: line(card.nickname),
+        avatar: line(card.avatar), signature: line(card.signature),
+      } };
+    case "music": {
+      const id = line(card.songId);
+      const title = line(card.title);
+      const bili = card.platform === "bilibili";
+      if (!title || !(bili ? /^BV\w+$/.test(id) : card.platform === "netease" && /^[1-9]\d*$/.test(id))) {
+        throw new Error("音乐卡片需要标题和有效的网易云歌曲 ID 或 B 站 BV 号");
+      }
+      const link = bili ? "https://www.bilibili.com/video/" + id : "https://music.163.com/song?id=" + id;
+      // SchubApp 仅在消息只有一个文本段时识别音乐卡片。
+      const text = `[音乐] ${title} - ${line(card.artist)}\n${link}`;
+      const cover = line(card.cover).replace(/^(http:)?\/\//, "https://");
+      return { type: "text", data: { text: /^https:\/\/[\w.-]+\.(hdslb\.com|music\.126\.net)\//i.test(cover)
+        ? text + "\n" + cover : text } };
+    }
+    default: throw new Error("不支持的卡片类型");
+  }
+}
+
+export async function sendCardMessage(options: SendCardMessageOptions) {
+  assertAIChatScope(options.scope);
+  const targetId = cardId(options.targetId, "targetId");
+  const data = [cardContent(options)];
+  const response = options.scope === "group"
+    ? await sendGroupMessage({ groupId: targetId, data })
+    : await sendMessage({ toUserId: targetId, data });
+  if (Number(response.data?.code) !== 200) throw new Error("SCBBS 卡片发送失败");
+  return response;
+}
+
 export interface SendFileMessageOptions extends FileMetadata {
   scope: AIChatScope;
   targetId: number | string;

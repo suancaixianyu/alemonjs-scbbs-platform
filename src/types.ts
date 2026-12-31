@@ -51,6 +51,8 @@ export interface Content {
     | "audio"
     | "video"
     | "text"
+    | "post"
+    | "profile"
     | "reply"
     | "scfile"
     | "at"
