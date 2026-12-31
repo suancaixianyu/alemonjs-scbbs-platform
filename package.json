@@ -1,6 +1,6 @@
 {
   "name": "@alemonjs/scbbs",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "scbbs",
   "author": "lemonade",
   "license": "MIT",
@@ -25,5 +25,5 @@
   "peerDependencies": {
     "alemonjs": "^2.1.92"
   },
-  "gitHead": "91cde8c6cfcca666e72a6ab7b564d3dadf391f96"
+  "gitHead": "a4df8ebeaaa60aa24680c01bf560402fc6f53790"
 }

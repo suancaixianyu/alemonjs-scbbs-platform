@@ -12,6 +12,33 @@ export declare const sendGroupMessage: (data: {
     data: Content[];
 }) => Promise<import("axios").AxiosResponse<any, any, {}>>;
 export type AIChatScope = "private" | "group";
+export type SendCardMessageOptions = {
+    scope: AIChatScope;
+    targetId: number | string;
+} & ({
+    kind: "post";
+    postId: number | string;
+    title?: string;
+    summary?: string;
+    authorName?: string;
+    authorId?: number;
+    postType?: number;
+    plateName?: string;
+} | {
+    kind: "profile";
+    userId: number | string;
+    nickname?: string;
+    avatar?: string;
+    signature?: string;
+} | {
+    kind: "music";
+    platform: "netease" | "bilibili";
+    songId: string;
+    title: string;
+    artist?: string;
+    cover?: string;
+});
+export declare function sendCardMessage(options: SendCardMessageOptions): Promise<import("axios").AxiosResponse<any, any, {}>>;
 export interface SendFileMessageOptions extends FileMetadata {
     scope: AIChatScope;
     targetId: number | string;
